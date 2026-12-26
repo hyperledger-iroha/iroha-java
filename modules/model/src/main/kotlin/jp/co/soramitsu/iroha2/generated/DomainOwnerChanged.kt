@@ -16,24 +16,29 @@ import kotlin.Unit
  * Generated from 'DomainOwnerChanged' regular structure
  */
 public data class DomainOwnerChanged(
-    public val domainId: DomainId,
+    public val domain: DomainId,
     public val newOwner: AccountId,
 ) {
     public companion object : ScaleReader<DomainOwnerChanged>, ScaleWriter<DomainOwnerChanged> {
-        override fun read(reader: ScaleCodecReader): DomainOwnerChanged = try {
-            DomainOwnerChanged(
-                DomainId.read(reader),
-                AccountId.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): DomainOwnerChanged =
+            try {
+                DomainOwnerChanged(
+                    DomainId.read(reader),
+                    AccountId.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: DomainOwnerChanged): Unit = try {
-            DomainId.write(writer, instance.domainId)
-            AccountId.write(writer, instance.newOwner)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: DomainOwnerChanged,
+        ): Unit =
+            try {
+                DomainId.write(writer, instance.domain)
+                AccountId.write(writer, instance.newOwner)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

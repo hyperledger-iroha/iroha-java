@@ -8,36 +8,41 @@ import jp.co.soramitsu.iroha2.annotations.Sdk
 import jp.co.soramitsu.iroha2.annotations.SdkTestId
 import jp.co.soramitsu.iroha2.client.Iroha2Client
 import jp.co.soramitsu.iroha2.generated.AccountId
+import jp.co.soramitsu.iroha2.generated.AccountIdPredicateAtom
+import jp.co.soramitsu.iroha2.generated.AccountIdProjectionOfPredicateMarker
+import jp.co.soramitsu.iroha2.generated.Asset
 import jp.co.soramitsu.iroha2.generated.AssetDefinitionId
+import jp.co.soramitsu.iroha2.generated.AssetDefinitionIdProjectionOfPredicateMarker
 import jp.co.soramitsu.iroha2.generated.AssetId
+import jp.co.soramitsu.iroha2.generated.AssetIdProjectionOfPredicateMarker
+import jp.co.soramitsu.iroha2.generated.AssetProjectionOfPredicateMarker
+import jp.co.soramitsu.iroha2.generated.AssetType
 import jp.co.soramitsu.iroha2.generated.AssetValue
-import jp.co.soramitsu.iroha2.generated.AssetValueType
-import jp.co.soramitsu.iroha2.generated.BatchedResponseOfValue
-import jp.co.soramitsu.iroha2.generated.BatchedResponseV1OfValue
+import jp.co.soramitsu.iroha2.generated.CanBurnAssetWithDefinition
+import jp.co.soramitsu.iroha2.generated.CanModifyAccountMetadata
+import jp.co.soramitsu.iroha2.generated.CanModifyAssetMetadata
+import jp.co.soramitsu.iroha2.generated.CanModifyDomainMetadata
+import jp.co.soramitsu.iroha2.generated.CanTransferAsset
+import jp.co.soramitsu.iroha2.generated.CompoundPredicateOfAsset
 import jp.co.soramitsu.iroha2.generated.DomainId
-import jp.co.soramitsu.iroha2.generated.IdBox
-import jp.co.soramitsu.iroha2.generated.InstructionExpr
+import jp.co.soramitsu.iroha2.generated.DomainIdPredicateAtom
+import jp.co.soramitsu.iroha2.generated.DomainIdProjectionOfPredicateMarker
+import jp.co.soramitsu.iroha2.generated.Json
 import jp.co.soramitsu.iroha2.generated.Metadata
-import jp.co.soramitsu.iroha2.generated.Name
-import jp.co.soramitsu.iroha2.generated.PermissionToken
-import jp.co.soramitsu.iroha2.generated.PublicKey
 import jp.co.soramitsu.iroha2.generated.RoleId
-import jp.co.soramitsu.iroha2.generated.SignatureCheckCondition
-import jp.co.soramitsu.iroha2.generated.SignedTransaction
-import jp.co.soramitsu.iroha2.generated.Value
 import jp.co.soramitsu.iroha2.query.QueryBuilder
 import jp.co.soramitsu.iroha2.testengine.ALICE_ACCOUNT_ID
-import jp.co.soramitsu.iroha2.testengine.ALICE_ACCOUNT_ID_VALUE
 import jp.co.soramitsu.iroha2.testengine.ALICE_KEYPAIR
 import jp.co.soramitsu.iroha2.testengine.AliceAndBobEachHave100Xor
-import jp.co.soramitsu.iroha2.testengine.AliceAndBobHasPermissionToMintPublicKeys
-import jp.co.soramitsu.iroha2.testengine.AliceHas100XorAndPermissionToBurn
+import jp.co.soramitsu.iroha2.testengine.AliceHas100XorAndPermissionToMintAndBurn
+import jp.co.soramitsu.iroha2.testengine.AliceHasPermissionToRegisterDomain
 import jp.co.soramitsu.iroha2.testengine.AliceHasPermissionToUnregisterDomain
 import jp.co.soramitsu.iroha2.testengine.AliceHasRoleWithAccessToBobsMetadata
 import jp.co.soramitsu.iroha2.testengine.AliceWithTestAssets
 import jp.co.soramitsu.iroha2.testengine.BOB_ACCOUNT_ID
 import jp.co.soramitsu.iroha2.testengine.BOB_KEYPAIR
-import jp.co.soramitsu.iroha2.testengine.BobCanUnregisterAnyRole
+import jp.co.soramitsu.iroha2.testengine.BobCanManageRoles
+import jp.co.soramitsu.iroha2.testengine.BobHasPermissionToRegisterDomain
 import jp.co.soramitsu.iroha2.testengine.DEFAULT_ASSET_DEFINITION_ID
 import jp.co.soramitsu.iroha2.testengine.DEFAULT_ASSET_ID
 import jp.co.soramitsu.iroha2.testengine.DEFAULT_DOMAIN_ID
@@ -53,14 +58,18 @@ import jp.co.soramitsu.iroha2.testengine.WithDomainTransferredToBob
 import jp.co.soramitsu.iroha2.testengine.WithIroha
 import jp.co.soramitsu.iroha2.testengine.WithIrohaManual
 import jp.co.soramitsu.iroha2.testengine.XorAndValAssets
-import jp.co.soramitsu.iroha2.transaction.Instructions
-import jp.co.soramitsu.iroha2.transaction.Instructions.fail
-import jp.co.soramitsu.iroha2.transaction.TransactionBuilder
-import kotlinx.coroutines.delay
+import jp.co.soramitsu.iroha2.transaction.Burn
+import jp.co.soramitsu.iroha2.transaction.Grant
+import jp.co.soramitsu.iroha2.transaction.Mint
+import jp.co.soramitsu.iroha2.transaction.Register
+import jp.co.soramitsu.iroha2.transaction.RemoveKeyValue
+import jp.co.soramitsu.iroha2.transaction.Revoke
+import jp.co.soramitsu.iroha2.transaction.SetKeyValue
+import jp.co.soramitsu.iroha2.transaction.Transfer
+import jp.co.soramitsu.iroha2.transaction.Unregister
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.time.withTimeout
 import org.apache.commons.lang3.RandomStringUtils.randomAlphabetic
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -68,101 +77,81 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.security.SecureRandom
-import java.time.Instant
 import java.util.UUID
-import kotlin.reflect.full.callSuspend
-import kotlin.reflect.full.declaredMemberFunctions
-import kotlin.reflect.jvm.isAccessible
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 @Owner("akostyuchenko")
 @Sdk("Java/Kotlin")
 class InstructionsTest : IrohaTest<Iroha2Client>() {
-
     @Test
     @Disabled // EXAMPLE
     @WithIrohaManual(
         ["http://localhost:8080", "http://localhost:8081", "http://localhost:8082", "http://localhost:8083"],
-        ["http://localhost:8180", "http://localhost:8181", "http://localhost:8182", "http://localhost:8183"],
-        ["http://localhost:1337", "http://localhost:1338", "http://localhost:1339", "http://localhost:1340"],
-        account = ALICE_ACCOUNT_ID_VALUE,
+        account = "7233bfc89dcbd68c19fde6ce6158225298ec1131b6a130d1aeb454c1ab5183c0${ACCOUNT_ID_DELIMITER}wonderland",
         "7233bfc89dcbd68c19fde6ce6158225298ec1131b6a130d1aeb454c1ab5183c0",
         "9ac47abf59b356e0bd7dcbbbb4dec080e302156a48ca907e47cb6aea1d32719e",
     )
-    fun `register domain with manual initialized Iroha`(): Unit = runBlocking {
-        val domainId = "new_domain_name".asDomainId()
-        client.sendTransaction {
-            account(super.account)
-            registerDomain(domainId)
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
+    fun `register domain with manual initialized Iroha`(): Unit =
+        runBlocking {
+            val domainId = "new_domain_name".asDomainId()
 
-        QueryBuilder.findDomainById(domainId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { result -> assertEquals(result.id, domainId) }
-    }
+            client.submit(Register.domain(domainId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            client
+                .submit(QueryBuilder.findDomainById(domainId))!!
+                .also { result -> assertEquals(result.id, domainId) }
+        }
 
     @Test
     @Disabled // EXAMPLE
     @WithIrohaManual(
-        account = ALICE_ACCOUNT_ID_VALUE,
+        account = "7233bfc89dcbd68c19fde6ce6158225298ec1131b6a130d1aeb454c1ab5183c0${ACCOUNT_ID_DELIMITER}wonderland",
         publicKey = "7233bfc89dcbd68c19fde6ce6158225298ec1131b6a130d1aeb454c1ab5183c0",
         privateKey = "9ac47abf59b356e0bd7dcbbbb4dec080e302156a48ca907e47cb6aea1d32719e",
         dockerComposeFile = "../../docker-compose/docker-compose.yaml",
     )
-    fun `register domain with manual initialized Iroha via docker-compose`(): Unit = runBlocking {
-        val domainId = "new_domain_name".asDomainId()
-        client.sendTransaction {
-            account(super.account)
-            registerDomain(domainId)
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
+    fun `register domain with manual initialized Iroha via docker-compose`(): Unit =
+        runBlocking {
+            val domainId = "new_domain_name".asDomainId()
 
-        QueryBuilder.findDomainById(domainId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { result -> assertEquals(result.id, domainId) }
-    }
+            client.submit(Register.domain(domainId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            client
+                .submit(QueryBuilder.findDomainById(domainId))!!
+                .also { result -> assertEquals(result.id, domainId) }
+        }
 
     /**
      * Using for docs generation
      */
     // #region java_register_domain
     @Test
-    @WithIroha([DefaultGenesis::class])
+    @WithIroha([AliceHasPermissionToRegisterDomain::class])
     @Feature("Domains")
     @Story("Account registers a domain")
     @Permission("no_permission_required")
     @SdkTestId("register_domain")
-    fun `register domain`(): Unit = runBlocking {
-        val domainId = "new_domain_name".asDomainId()
-        client.sendTransaction {
-            account(super.account)
-            registerDomain(domainId)
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
+    fun `register domain`(): Unit =
+        runBlocking {
+            val domainId = "new_domain_name".asDomainId()
 
-        QueryBuilder.findDomainById(domainId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { result -> assertEquals(result.id, domainId) }
-    }
+            client.submit(Register.domain(domainId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            client
+                .submit(QueryBuilder.findDomainById(domainId))!!
+                .also { result -> assertEquals(result.id, domainId) }
+        }
     // #endregion java_register_domain
 
     /**
@@ -175,22 +164,18 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account registers an account")
     @Permission("no_permission_required")
     @SdkTestId("register_account")
-    fun `register account`(): Unit = runBlocking {
-        val newAccountId = AccountId(DEFAULT_DOMAIN_ID, "foo".asName())
-        client.sendTransaction {
-            account(super.account)
-            registerAccount(newAccountId, listOf())
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
+    fun `register account`(): Unit =
+        runBlocking {
+            val accountId = AccountId(DEFAULT_DOMAIN_ID, generatePublicKey())
 
-        QueryBuilder.findAccountById(newAccountId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { account -> assertEquals(account.id, newAccountId) }
-    }
+            client.submit(Register.account(accountId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            client
+                .submit(QueryBuilder.findAccountById(accountId))!!
+                .also { account -> assertEquals(account.id, accountId) }
+        }
     // #endregion java_register_account
 
     @Test
@@ -201,34 +186,25 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Permission("no_permission_required")
     @SdkTestId("register_account")
     @SdkTestId("unregister_account")
-    fun `register and unregister account`(): Unit = runBlocking {
-        val joeId = AccountId(DEFAULT_DOMAIN_ID, "foo".asName())
-        val joeKeyPair = generateKeyPair()
-        client.tx { registerAccount(joeId, listOf(joeKeyPair.public.toIrohaPublicKey())) }
-
-        QueryBuilder.findAccountById(joeId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { account -> assertEquals(account.id, joeId) }
-
-        client.tx(joeId, joeKeyPair) {
-            grantPermissionToken(
-                Permissions.CanUnregisterAccount,
-                joeId.asJsonString(),
-                ALICE_ACCOUNT_ID,
-            )
-            unregisterAccount(joeId)
-        }
-        assertThrows<IrohaClientException> {
-            runBlocking {
-                QueryBuilder.findAccountById(joeId)
-                    .account(super.account)
-                    .buildSigned(super.keyPair)
-                    .let { query -> client.sendQuery(query) }
+    fun `register and unregister account`(): Unit =
+        runBlocking {
+            val joeKeyPair = generateKeyPair()
+            val joeId = AccountId(DEFAULT_DOMAIN_ID, joeKeyPair.public.toIrohaPublicKey())
+            client.submit(Register.account(joeId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
             }
+
+            client
+                .submit(QueryBuilder.findAccountById(joeId))!!
+                .also { account -> assertEquals(account.id, joeId) }
+
+            client.submitAs(joeId, joeKeyPair, Unregister.account(joeId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            client
+                .submit(QueryBuilder.findAccountById(joeId))
+                .also { account -> assertNull(account) }
         }
-    }
 
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -238,39 +214,45 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Permission("no_permission_required")
     @SdkTestId("register_asset_definition")
     @SdkTestId("unregister_asset_definition")
-    fun `register and unregister asset`(): Unit = runBlocking {
-        val definitionId = AssetDefinitionId("XSTUSD".asName(), DEFAULT_DOMAIN_ID)
-        client.tx { registerAssetDefinition(definitionId, AssetValueType.Quantity()) }
+    fun `register and unregister asset`(): Unit =
+        runBlocking {
+            val assetDefinitionId = AssetDefinitionId(DEFAULT_DOMAIN_ID, "XSTUSD".asName())
+            client
+                .submit(Register.assetDefinition(assetDefinitionId, AssetType.numeric()))
+                .also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
 
-        val assetId = AssetId(definitionId, ALICE_ACCOUNT_ID)
-        client.tx { registerAsset(assetId, AssetValue.Quantity(0)) }
+            val assetId = AssetId(ALICE_ACCOUNT_ID, assetDefinitionId)
+            client
+                .submit(Register.asset(assetId, AssetValue.Numeric(0.asNumeric())))
+                .also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
 
-        QueryBuilder.findAssetById(assetId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { asset -> assertEquals(asset.id, assetId) }
+            client
+                .submit(QueryBuilder.findAssetById(assetId))!!
+                .also { asset -> assertEquals(asset.id, assetId) }
 
-        client.tx { unregisterAsset(assetId) }
-        assertThrows<IrohaClientException> {
-            runBlocking {
-                QueryBuilder.findAssetById(assetId)
-                    .account(super.account)
-                    .buildSigned(super.keyPair)
-                    .let { query -> client.sendQuery(query) }
-            }
+            client
+                .submit(Unregister.asset(assetId))
+                .also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+            client
+                .submit(QueryBuilder.findAssetById(assetId))
+                .also { asset -> assertNull(asset) }
+
+            client
+                .submit(Unregister.assetDefinition(assetDefinitionId))
+                .also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+            client
+                .submit(
+                    QueryBuilder.findAssetDefinitionById(assetDefinitionId),
+                ).also { definition -> assertNull(definition) }
         }
-
-        client.tx { unregisterAssetDefinition(definitionId) }
-        assertThrows<IrohaClientException> {
-            runBlocking {
-                QueryBuilder.findAssetDefinitionById(definitionId)
-                    .account(super.account)
-                    .buildSigned(super.keyPair)
-                    .let { query -> client.sendQuery(query) }
-            }
-        }
-    }
 
     @Test
     @WithIroha([AliceHasPermissionToUnregisterDomain::class])
@@ -278,18 +260,18 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account unregisters a domain")
     @Permission("CanUnregisterDomain")
     @SdkTestId("unregister_domain")
-    fun `unregister domain`(): Unit = runBlocking {
-        client.tx { unregisterDomain(AliceHasPermissionToUnregisterDomain.NEW_DOMAIN_ID) }
-
-        assertThrows<IrohaClientException> {
-            runBlocking {
-                QueryBuilder.findDomainById(AliceHasPermissionToUnregisterDomain.NEW_DOMAIN_ID)
-                    .account(super.account)
-                    .buildSigned(super.keyPair)
-                    .let { query -> client.sendQuery(query) }
-            }
+    fun `unregister domain`(): Unit =
+        runBlocking {
+            client
+                .submit(Unregister.domain(AliceHasPermissionToUnregisterDomain.NEW_DOMAIN_ID))
+                .also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+            client
+                .submit(
+                    QueryBuilder.findDomainById(AliceHasPermissionToUnregisterDomain.NEW_DOMAIN_ID),
+                ).also { domain -> assertNull(domain) }
         }
-    }
 
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -297,48 +279,43 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account registers an account")
     @Permission("no_permission_required")
     @SdkTestId("register_account_with_metadata")
-    fun `register account with metadata`(): Unit = runBlocking {
-        val newAccountId = AccountId(DEFAULT_DOMAIN_ID, "foo".asName())
-        val addressKey = "address".asName()
-        val phoneKey = "phone".asName()
-        val emailKey = "email".asName()
-        val cityKey = "city".asName()
-        val addressValue = "address".asValue()
-        val phoneValue = "phone".asValue()
-        val emailValue = "email".asValue()
-        val cityValue = "city".asValue()
-        val metadata = Metadata(
-            mapOf(
-                Pair(addressKey, addressValue),
-                Pair(phoneKey, phoneValue),
-                Pair(emailKey, emailValue),
-                Pair(cityKey, cityValue),
-            ),
-        )
-        val encodedTx = TransactionBuilder {
-            account(super.account)
-            registerAccount(newAccountId, listOf(), metadata)
-        }.buildSigned().let { SignedTransaction.encode(it) }
+    fun `register account with metadata`(): Unit =
+        runBlocking {
+            val addressKey = "address".asName()
+            val phoneKey = "phone".asName()
+            val emailKey = "email".asName()
+            val cityKey = "city".asName()
+            val addressValue = "address"
+            val phoneValue = "phone"
+            val emailValue = "email"
+            val cityValue = "city"
+            val metadata =
+                Metadata(
+                    mapOf(
+                        Pair(addressKey, Json.writeValue(addressValue)),
+                        Pair(phoneKey, Json.writeValue(phoneValue)),
+                        Pair(emailKey, Json.writeValue(emailValue)),
+                        Pair(cityKey, Json.writeValue(cityValue)),
+                    ),
+                )
+            val newAccountId = AccountId(DEFAULT_DOMAIN_ID, generatePublicKey())
+            client.submit(Register.account(newAccountId, metadata)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
 
-        val decodedTx = encodedTx.let { SignedTransaction.decode(it) }
-        val signedTx = decodedTx.appendSignatures(ALICE_KEYPAIR)
-
-        client.sendTransaction { signedTx }.also { d ->
-            withTimeout(txTimeout) { d.await() }
+            val accountMetadata =
+                client
+                    .submit(
+                        QueryBuilder.findAccountById(newAccountId),
+                    )!!
+                    .also { account -> assertEquals(account.id, newAccountId) }
+                    .metadata
+            assertEquals(4, accountMetadata.sortedMapOfName.size)
+            assertEquals(addressValue, accountMetadata.sortedMapOfName[addressKey]!!.readValue())
+            assertEquals(phoneValue, accountMetadata.sortedMapOfName[phoneKey]!!.readValue())
+            assertEquals(emailValue, accountMetadata.sortedMapOfName[emailKey]!!.readValue())
+            assertEquals(cityValue, accountMetadata.sortedMapOfName[cityKey]!!.readValue())
         }
-
-        val accountMetadata = QueryBuilder.findAccountById(newAccountId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { account -> assertEquals(account.id, newAccountId) }
-            .metadata
-        assertEquals(4, accountMetadata.map.size)
-        assertEquals(addressValue, accountMetadata.map[addressKey])
-        assertEquals(phoneValue, accountMetadata.map[phoneKey])
-        assertEquals(emailValue, accountMetadata.map[emailKey])
-        assertEquals(cityValue, accountMetadata.map[cityKey])
-    }
 
     /**
      * Using for docs generation
@@ -350,23 +327,21 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account registers an asset definition")
     @Permission("no_permission_required")
     @SdkTestId("DEPRECATE CANDIDATE")
-    fun `register asset`(): Unit = runBlocking {
-        client.sendTransaction {
-            account(super.account)
-            registerAssetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetValueType.Quantity())
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
-        val assetDefinitions = QueryBuilder.findAllAssetsDefinitions()
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { q -> client.sendQuery(q) }
+    fun `register asset`(): Unit =
+        runBlocking {
+            client.submit(Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.numeric())).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            val assetDefinitions =
+                client.submit(
+                    QueryBuilder.findAssetsDefinitions(),
+                )
 
-        assertFalse { assetDefinitions.isEmpty() }
-        assetDefinitions.find { it.id == DEFAULT_ASSET_DEFINITION_ID }
-            ?: fail("Expected query response contains assetDefinition $DEFAULT_ASSET_DEFINITION_ID, but it is not. Response was $assetDefinitions")
-    }
+            assetDefinitions.find { it.id == DEFAULT_ASSET_DEFINITION_ID } ?: fail(
+                "Expected query response contains assetDefinition $DEFAULT_ASSET_DEFINITION_ID, " +
+                    "but it is not. Response was $assetDefinitions",
+            )
+        }
     // #endregion java_register_asset
 
     @Test
@@ -375,46 +350,57 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account registers an asset definition")
     @Permission("no_permission_required")
     @SdkTestId("register_asset_definition_with_store_value_type")
-    fun `store asset`(): Unit = runBlocking {
-        val pair1 = "key1".asName() to "bar".asValue()
-        val pair2 = "key2".asName() to true.asValue()
-        val pair3 = "key3".asName() to 12345.asValue()
+    fun `store asset`(): Unit =
+        runBlocking {
+            val pair1 = "key1".asName() to "bar"
+            val pair2 = "key2".asName() to true
+            val pair3 = "key3".asName() to 12345
 
-        client.tx {
-            registerAssetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetValueType.Store())
-            setKeyValue(DEFAULT_ASSET_ID, pair1.first, pair1.second)
-            setKeyValue(DEFAULT_ASSET_ID, pair2.first, pair2.second)
-            setKeyValue(DEFAULT_ASSET_ID, pair3.first, pair3.second)
-        }
+            client
+                .submit(
+                    Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.Store()),
+                    SetKeyValue.asset(DEFAULT_ASSET_ID, pair1.first, pair1.second),
+                    SetKeyValue.asset(DEFAULT_ASSET_ID, pair2.first, pair2.second),
+                    SetKeyValue.asset(DEFAULT_ASSET_ID, pair3.first, pair3.second),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
 
-        val findAssetByIdQry = QueryBuilder.findAssetById(DEFAULT_ASSET_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        val asset = client.sendQuery(findAssetByIdQry)
-
-        assertEquals(DEFAULT_ASSET_ID.definitionId.name, asset.id.definitionId.name)
-        assertEquals(DEFAULT_ASSET_ID.definitionId.domainId, asset.id.definitionId.domainId)
-        when (val value = asset.value) {
-            is AssetValue.Store -> {
-                assertEquals(pair1.second.string, value.metadata.map[pair1.first]?.cast<Value.String>()?.string)
-                assertEquals(pair2.second.bool, value.metadata.map[pair2.first]?.cast<Value.Bool>()?.bool)
-                assertEquals(
-                    pair3.second.numericValue,
-                    value.metadata.map[pair3.first]?.cast<Value.Numeric>()?.numericValue,
+            val asset =
+                client.submit(
+                    QueryBuilder.findAssetById(DEFAULT_ASSET_ID),
                 )
+
+            assertEquals(DEFAULT_ASSET_ID.definition.name, asset?.id?.definition?.name)
+            assertEquals(DEFAULT_ASSET_ID.definition.domain, asset?.id?.definition?.domain)
+            when (val value = asset?.value) {
+                is AssetValue.Store -> {
+                    assertEquals(pair1.second, value.metadata.sortedMapOfName[pair1.first]!!.readValue())
+                    assertEquals(pair2.second, value.metadata.sortedMapOfName[pair2.first]!!.readValue())
+                    assertEquals(pair3.second, value.metadata.sortedMapOfName[pair3.first]!!.readValue())
+                }
+
+                else -> fail("Expected result asset value has type `AssetValue.Store`, but it was `${asset!!.value::class.simpleName}`")
             }
 
-            else -> fail("Expected result asset value has type `AssetValue.Store`, but it was `${asset.value::class.simpleName}`")
-        }
+            // try to find saved assets by domain name
+            val domainPredicate =
+                CompoundPredicateOfAsset.Atom(
+                    AssetProjectionOfPredicateMarker.Id(
+                        AssetIdProjectionOfPredicateMarker.Definition(
+                            AssetDefinitionIdProjectionOfPredicateMarker.Domain(
+                                DomainIdProjectionOfPredicateMarker.Atom(
+                                    DomainIdPredicateAtom.Equals(DEFAULT_DOMAIN_ID),
+                                ),
+                            ),
+                        ),
+                    ),
+                )
 
-        // try to find saved assets by domain name
-        val findAssetsByDomainNameQry = QueryBuilder.findAssetsByDomainId(DEFAULT_DOMAIN_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        val assetsByDomainName = client.sendQuery(findAssetsByDomainNameQry)
-        assertEquals(1, assetsByDomainName.size)
-        assertEquals(asset, assetsByDomainName.first())
-    }
+            val assetsByDomainName = client.submit(QueryBuilder.findAssets(domainPredicate))
+            assertEquals(1, assetsByDomainName.size)
+            assertEquals(asset.id, assetsByDomainName.first().id)
+        }
 
     @Test
     @WithIroha(
@@ -425,77 +411,87 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account metadata limit adjustment")
     @Permission("no_permission_required")
     @SdkTestId("account_metadata_limit_increased")
-    fun `account metadata limit increased`(): Unit = runBlocking {
-        client.tx {
+    fun `account metadata limit increased`(): Unit =
+        runBlocking {
+            val key = "key".asName()
+            val value = randomAlphabetic(5000)
+
             // 5000 characters string would be rejected by Iroha with default WSV_ACCOUNT_METADATA_LIMITS config
-            setKeyValue(ALICE_ACCOUNT_ID, "key".asName(), randomAlphabetic(5000).asValue())
+            client
+                .submit(SetKeyValue.account(ALICE_ACCOUNT_ID, key, Json.writeValue(value)))
+                .also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
         }
-    }
 
     @Test
-    @WithIroha([DefaultGenesis::class])
-    fun `domain metadata set key value with permissions`(): Unit = runBlocking {
-        val domainId = DomainId(randomAlphabetic(10).asName())
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            registerDomain(domainId)
-            grantPermissionToken(
-                Permissions.CanSetKeyValueInDomain.type.string,
-                domainId.asJsonString(),
-                ALICE_ACCOUNT_ID,
-            )
-        }
+    @Feature("Accounts")
+    @Story("Account sets key value pair")
+    @Permission("CanModifyDomainMetadata")
+    @SdkTestId("modify_metadata_for_another_account_domain_definition")
+    @WithIroha([BobHasPermissionToRegisterDomain::class])
+    fun `domain metadata set key value with permissions`(): Unit =
+        runBlocking {
+            val domainId = DomainId(randomAlphabetic(10).asName())
 
-        client.tx(ALICE_ACCOUNT_ID, ALICE_KEYPAIR) {
-            setKeyValue(domainId, randomAlphabetic(10).asName(), randomAlphabetic(10).asValue())
+            client
+                .submitAs(
+                    BOB_ACCOUNT_ID,
+                    BOB_KEYPAIR,
+                    Register.domain(domainId),
+                    Grant.accountPermission(CanModifyDomainMetadata(domainId), ALICE_ACCOUNT_ID),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+
+            client.submit(SetKeyValue.domain(domainId, randomAlphabetic(10).asName(), Json.writeValue(randomAlphabetic(10)))).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
         }
-    }
 
     @Test
     @WithIroha([DefaultGenesis::class])
     @Feature("Accounts")
     @Story("Account sets key value pair")
-    @Permission("CanSetKeyValueInUserAsset")
-    @SdkTestId("set_key_value_pair_for_another_account_asset_definition")
-    fun `grant access to asset key-value and then revoke`(): Unit = runBlocking {
-        val aliceAssetId = DEFAULT_ASSET_ID
+    @Permission("CanModifyAssetMetadata")
+    @SdkTestId("modify_metadata_for_another_account_asset_definition")
+    fun `grant access to asset key-value and then revoke`(): Unit =
+        runBlocking {
+            val aliceAssetId = DEFAULT_ASSET_ID
+            val permission = CanModifyAssetMetadata(aliceAssetId)
 
-        client.tx {
-            registerAssetDefinition(aliceAssetId.definitionId, AssetValueType.Store())
-            // grant by Alice to Bob permissions to set key value in Asset.Store
-            grantPermissionToken(
-                Permissions.CanSetKeyValueUserAssetsToken,
-                aliceAssetId.asJsonString(),
-                BOB_ACCOUNT_ID,
-            )
-        }
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            setKeyValue(aliceAssetId, "foo".asName(), "bar".asValue())
-        }
-
-        val query = QueryBuilder.findAssetById(aliceAssetId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        val asset = client.sendQuery(query)
-
-        assertEquals(aliceAssetId.definitionId.name, asset.id.definitionId.name)
-        assertEquals(aliceAssetId.definitionId.domainId, asset.id.definitionId.domainId)
-        when (val value = asset.value) {
-            is AssetValue.Store -> {
-                assertEquals("bar", (value.metadata.map["foo".asName()]?.cast<Value.String>())?.string)
+            client
+                .submit(
+                    Register.assetDefinition(aliceAssetId.definition, AssetType.Store()),
+                    // grant by Alice to Bob permissions to set key value in Asset.Store
+                    Grant.accountPermission(
+                        permission,
+                        BOB_ACCOUNT_ID,
+                    ),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+            client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, SetKeyValue.asset(aliceAssetId, "foo".asName(), "bar")).also { d ->
+                withTimeout(txTimeout) { d.await() }
             }
 
-            else -> fail("Expected result asset value has type `AssetValue.Store`, but it was `${asset.value::class.simpleName}`")
-        }
+            val asset = client.submit(QueryBuilder.findAssetById(aliceAssetId))
 
-        client.tx {
-            revokeSetKeyValueAsset(aliceAssetId, BOB_ACCOUNT_ID)
+            assertEquals(aliceAssetId.definition.name, asset?.id?.definition?.name)
+            assertEquals(aliceAssetId.definition.domain, asset?.id?.definition?.domain)
+            when (val value = asset?.value) {
+                is AssetValue.Store -> assertEquals("bar", value.metadata.sortedMapOfName["foo".asName()]!!.readValue())
+                else -> fail("Expected result asset value has type `AssetValue.Store`, but it was `${asset!!.value::class.simpleName}`")
+            }
+
+            client.submit(Revoke.accountPermission(permission, BOB_ACCOUNT_ID)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            client
+                .submit(
+                    QueryBuilder.findPermissionsByAccountId(BOB_ACCOUNT_ID).signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR),
+                ).also { permissions -> assertTrue { permissions.isEmpty() } }
         }
-        QueryBuilder.findPermissionTokensByAccountId(BOB_ACCOUNT_ID)
-            .account(BOB_ACCOUNT_ID)
-            .buildSigned(BOB_KEYPAIR)
-            .let { client.sendQuery(it) }
-            .also { permissions -> assertTrue { permissions.isEmpty() } }
-    }
 
     /**
      * Using for docs generation
@@ -507,87 +503,94 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account mints an asset")
     @Permission("no_permission_required")
     @SdkTestId("mint_asset_for_account_in_same_domain")
-    fun `mint asset`(): Unit = runBlocking {
-        client.sendTransaction {
-            account(super.account)
-            registerAssetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetValueType.Quantity())
-            mintAsset(DEFAULT_ASSET_ID, 5)
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
+    fun `mint asset`(): Unit =
+        runBlocking {
+            client
+                .submit(
+                    Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.numeric()),
+                    Mint.asset(DEFAULT_ASSET_ID, BigDecimal(5)),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
 
-        QueryBuilder.findAccountById(ALICE_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { result ->
-                assertEquals(5, result.assets[DEFAULT_ASSET_ID]?.value?.cast<AssetValue.Quantity>()?.u32)
+            val byAccountIdFilter =
+                CompoundPredicateOfAsset.Atom(
+                    AssetProjectionOfPredicateMarker.Id(
+                        AssetIdProjectionOfPredicateMarker.Account(
+                            AccountIdProjectionOfPredicateMarker.Atom(
+                                AccountIdPredicateAtom.Equals(
+                                    ALICE_ACCOUNT_ID,
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            client.submit(QueryBuilder.findAssets(byAccountIdFilter)).also { result ->
+                assertEquals(
+                    5,
+                    result
+                        .get(DEFAULT_ASSET_ID)!!
+                        .value
+                        .cast<AssetValue.Numeric>()
+                        .numeric
+                        .asInt(),
+                )
             }
-    }
+        }
     // #endregion java_mint_asset
 
     @Test
-    @WithIroha([AliceHas100XorAndPermissionToBurn::class])
+    @WithIroha([AliceHas100XorAndPermissionToMintAndBurn::class])
     @Feature("Assets")
     @Story("Account burns an asset")
     @Permission("no_permission_required")
     @SdkTestId("burn_asset_for_account_in_same_domain")
-    fun `burn asset`(): Unit = runBlocking {
-        // check balance before burn
-        val query = QueryBuilder.findAccountById(ALICE_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        var result = client.sendQuery(query)
-        assertEquals(100, result.assets[DEFAULT_ASSET_ID]?.value?.cast<AssetValue.Quantity>()?.u32)
-
-        client.tx { burnAsset(DEFAULT_ASSET_ID, 50) }
-
-        // check balance after burn
-        result = client.sendQuery(query)
-        assertEquals(50, result.assets[DEFAULT_ASSET_ID]?.value?.cast<AssetValue.Quantity>()?.u32)
-    }
-
-    @Test
-    @WithIroha([AliceHas100XorAndPermissionToBurn::class])
-    @Feature("Assets")
-    @Story("Account burns an asset")
-    @Permission("no_permission_required")
-    @SdkTestId("burn_asset_for_account_in_same_domain")
-    fun `multi signature transaction`(): Unit = runBlocking {
-        val newBobKeyPair = generateKeyPair()
-        val newBobPublicKey = newBobKeyPair.public.toIrohaPublicKey()
-
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            mintSignatureCheckCondition(
-                BOB_ACCOUNT_ID,
-                SignatureCheckCondition.AllAccountSignaturesAnd(listOf()),
+    fun `burn asset`(): Unit =
+        runBlocking {
+            val byAccountIdFilter =
+                CompoundPredicateOfAsset.Atom(
+                    AssetProjectionOfPredicateMarker.Id(
+                        AssetIdProjectionOfPredicateMarker.Account(
+                            AccountIdProjectionOfPredicateMarker.Atom(
+                                AccountIdPredicateAtom.Equals(
+                                    ALICE_ACCOUNT_ID,
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            // check balance before burn
+            val query =
+                QueryBuilder
+                    .findAssets(byAccountIdFilter)
+                    .signAs(client.authority, client.keyPair)
+            var result = client.submit(query)
+            assertEquals(
+                100,
+                result
+                    .get(DEFAULT_ASSET_ID)!!
+                    .value
+                    .cast<AssetValue.Numeric>()
+                    .numeric
+                    .asInt(),
             )
-            mintPublicKey(BOB_ACCOUNT_ID, newBobPublicKey)
-        }
 
-        val keyToSuccess = randomAlphabetic(5).asName()
-        val valueToSuccess = randomAlphabetic(5).asValue()
+            client.submit(Burn.asset(DEFAULT_ASSET_ID, BigDecimal(50))).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
 
-        val time = Instant.now().toEpochMilli().toBigInteger()
-        val tx = TransactionBuilder {
-            creationTimeMillis = time
-            account(BOB_ACCOUNT_ID)
-            setKeyValue(BOB_ACCOUNT_ID, keyToSuccess, valueToSuccess)
+            // check balance after burn
+            result = client.submit(query)
+            assertEquals(
+                50,
+                result
+                    .get(DEFAULT_ASSET_ID)!!
+                    .value
+                    .cast<AssetValue.Numeric>()
+                    .numeric
+                    .asInt(),
+            )
         }
-        client.fireAndForget { tx.buildSigned(BOB_KEYPAIR) }
-        delay(1000)
-        client.sendTransaction { tx.buildSigned(newBobKeyPair) }.also {
-            withTimeout(txTimeout) { it.await() }
-        }
-        // TODO: request /pending_transactions and extract our tx
-
-        val bob = QueryBuilder.findAccountById(BOB_ACCOUNT_ID)
-            .account(BOB_ACCOUNT_ID)
-            .buildSigned(BOB_KEYPAIR)
-            .let { client.sendQuery(it) }
-        assertEquals(bob.metadata.map[keyToSuccess], valueToSuccess)
-    }
 
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -595,255 +598,130 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account burns an asset")
     @Permission("CanBurnAssetsWithDefinition")
     @SdkTestId("burn_other_user_xasset")
-    fun `burn other user asset`(): Unit = runBlocking {
-        client.tx {
-            registerAssetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetValueType.Quantity())
-            mintAsset(DEFAULT_ASSET_ID, 100)
-            grantPermissionToken(
-                Permissions.CanBurnAssetWithDefinition,
-                DEFAULT_ASSET_DEFINITION_ID.asJsonString(),
-                BOB_ACCOUNT_ID,
+    fun `burn other user asset`(): Unit =
+        runBlocking {
+            client
+                .submit(
+                    Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.numeric()),
+                    Mint.asset(DEFAULT_ASSET_ID, BigDecimal(100)),
+                    Grant.accountPermission(
+                        CanBurnAssetWithDefinition(DEFAULT_ASSET_DEFINITION_ID),
+                        BOB_ACCOUNT_ID,
+                    ),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+
+            client.submit(Burn.asset(DEFAULT_ASSET_ID, BigDecimal(50))).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            val byAccountIdFilter =
+                CompoundPredicateOfAsset.Atom(
+                    AssetProjectionOfPredicateMarker.Id(
+                        AssetIdProjectionOfPredicateMarker.Account(
+                            AccountIdProjectionOfPredicateMarker.Atom(
+                                AccountIdPredicateAtom.Equals(
+                                    ALICE_ACCOUNT_ID,
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            val result = client.submit(QueryBuilder.findAssets(byAccountIdFilter))
+            assertEquals(
+                50,
+                result
+                    .get(DEFAULT_ASSET_ID)!!
+                    .value
+                    .cast<AssetValue.Numeric>()
+                    .numeric
+                    .asInt(),
             )
         }
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) { burnAsset(DEFAULT_ASSET_ID, 50) }
-
-        val result = QueryBuilder.findAccountById(ALICE_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-        assertEquals(50, result.assets[DEFAULT_ASSET_ID]?.value?.cast<AssetValue.Quantity>()?.u32)
-    }
-
-    @Test
-    @WithIroha([AliceAndBobHasPermissionToMintPublicKeys::class])
-    @Feature("Accounts")
-    @Story("Account burns a public key")
-    @Permission("no_permission_required")
-    @SdkTestId("burn_one_of_several_public_keys")
-    fun `burn public key`(): Unit = runBlocking {
-        // mint public key, because needs at least 2 public keys to burn one of them
-        client.tx { mintPublicKey(ALICE_ACCOUNT_ID, generateKeyPair().public.toIrohaPublicKey()) }
-
-        val alicePubKey = ALICE_KEYPAIR.public.toIrohaPublicKey()
-        // check public key before burn it
-        val query = QueryBuilder.findAccountById(ALICE_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        val signatories = client.sendQuery(query).signatories
-
-        assertEquals(2, signatories.size)
-        assertTrue {
-            signatories.any { s ->
-                s.payload.contentEquals(alicePubKey.payload)
-            }
-        }
-        client.tx { burnPublicKey(ALICE_ACCOUNT_ID, alicePubKey) }
-
-        // if keys was burned, then peer should return an error due cannot verify signature
-        assertFails { client.sendQuery(query) }
-    }
-
-    @Test
-    @WithIroha([AliceAndBobHasPermissionToMintPublicKeys::class])
-    @Feature("Accounts")
-    @Story("Account mints a public key")
-    @Permission("no_permission_required")
-    @SdkTestId("mint_public_key_after_burning_one_public_key")
-    fun `burn and mint public key`(): Unit = runBlocking {
-        val keyPair = generateKeyPair()
-
-        // mint public key, because needs at least 2 public keys to burn one of them
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            mintPublicKey(BOB_ACCOUNT_ID, keyPair.public.toIrohaPublicKey())
-        }
-        // check Bob's public key before burn it
-        val bobPubKey = keyPair.public.toIrohaPublicKey()
-        var query = QueryBuilder.findAccountById(BOB_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        var signatories = client.sendQuery(query).signatories
-        assertEquals(2, signatories.size)
-
-        // burn Bob's public key
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) { burnPublicKey(BOB_ACCOUNT_ID, bobPubKey) }
-
-        // check Bob's account has only 1 public key (was 2)
-        query = QueryBuilder.findAccountById(BOB_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        signatories = client.sendQuery(query).signatories
-        assertEquals(1, signatories.size)
-
-        // generate new key pair without salt for Bob's account
-        val newKeyPair = generateKeyPair()
-
-        // change Bob's account public key
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) { mintPublicKey(BOB_ACCOUNT_ID, newKeyPair.public.toIrohaPublicKey()) }
-
-        // check public keys in Bob's account
-        val newPubKeyQuery = QueryBuilder.findAccountById(BOB_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        val signatoriesWithNewPubKey = client.sendQuery(newPubKeyQuery).signatories
-        assertEquals(2, signatoriesWithNewPubKey.size)
-    }
 
     @Test
     @WithIroha([DefaultGenesis::class])
     @Feature("Accounts")
     @Story("Account changes account metadata")
-    @Permission("CanSetKeyValueInUserAccount")
+    @Permission("CanSetKeyValueInAccount")
     @SdkTestId("change_account_metadata_by_granted_account")
-    fun `change user account metadata`(): Unit = runBlocking {
-        val saltKey = "salt"
+    fun `change user account metadata`(): Unit =
+        runBlocking {
+            val saltKey = "salt"
 
-        // grant permission to Alice to change Bob's account metadata
-        client.sendTransaction {
-            account(BOB_ACCOUNT_ID)
-            grantPermissionToken(
-                Permissions.CanSetKeyValueInUserAccount,
-                BOB_ACCOUNT_ID.asJsonString(),
-                ALICE_ACCOUNT_ID,
-            )
-            buildSigned(BOB_KEYPAIR)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
+            // grant permission to Alice to change Bob's account metadata
+            client
+                .submitAs(
+                    BOB_ACCOUNT_ID,
+                    BOB_KEYPAIR,
+                    Grant.accountPermission(
+                        CanModifyAccountMetadata(BOB_ACCOUNT_ID),
+                        ALICE_ACCOUNT_ID,
+                    ),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+
+            // add/update salt value in Bob's account metadata
+            val salt = randomAlphabetic(10)
+            client
+                .submit(SetKeyValue.account(BOB_ACCOUNT_ID, saltKey.asName(), salt))
+                .also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+
+            // check new metadata in Bob's account
+            val bobAccountMetadata = client.submit(QueryBuilder.findAccountById(BOB_ACCOUNT_ID))!!.metadata.sortedMapOfName
+            assertEquals(salt, bobAccountMetadata["salt".asName()]!!.readValue())
         }
 
-        // add/update salt value in Bob's account metadata
-        val salt = randomAlphabetic(10).asValue()
-        client.tx { setKeyValue(BOB_ACCOUNT_ID, saltKey.asName(), salt) }
-
-        // check new metadata in Bob's account
-        val saltQuery = QueryBuilder.findAccountById(BOB_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-        val bobAccountMetadata = client.sendQuery(saltQuery).metadata
-        assertEquals(salt, bobAccountMetadata.map["salt".asName()])
-    }
-
     @Test
-    @WithIroha([AliceAndBobEachHave100Xor::class])
+    @WithIroha([AliceAndBobEachHave100Xor::class, AliceHasPermissionToRegisterDomain::class])
     @Feature("Assets")
     @Story("Account transfers assets")
     @Permission("CanTransferUserAsset")
     @SdkTestId("transfer_asset")
-    fun `transfer asset`(): Unit = runBlocking {
-        val aliceAssetId = DEFAULT_ASSET_ID
-        val bobAssetId = AliceAndBobEachHave100Xor.BOB_ASSET_ID
+    fun `transfer asset`(): Unit =
+        runBlocking {
+            val aliceAssetId = DEFAULT_ASSET_ID
+            val bobAssetId = AliceAndBobEachHave100Xor.BOB_ASSET_ID
 
-        assertEquals(100, getAccountAmount(ALICE_ACCOUNT_ID, aliceAssetId))
-        assertEquals(100, getAccountAmount(BOB_ACCOUNT_ID, bobAssetId))
+            assertEquals(100, getAccountAmount(aliceAssetId))
+            assertEquals(100, getAccountAmount(bobAssetId))
 
-        client.tx { transferAsset(aliceAssetId, 40, BOB_ACCOUNT_ID) }
-        assertEquals(60, getAccountAmount(ALICE_ACCOUNT_ID, aliceAssetId))
-        assertEquals(140, getAccountAmount(BOB_ACCOUNT_ID, bobAssetId))
-
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) { transferAsset(bobAssetId, 40, ALICE_ACCOUNT_ID) }
-        assertEquals(100, getAccountAmount(ALICE_ACCOUNT_ID, aliceAssetId))
-        assertEquals(100, getAccountAmount(BOB_ACCOUNT_ID, bobAssetId))
-
-        val joeDomain = "joe_domain".asDomainId()
-        client.tx { registerDomain(joeDomain) }
-
-        val joeId = AccountId(joeDomain, "joe".asName())
-        val joeKeyPair = generateKeyPair()
-        registerAccount(joeId, joeKeyPair.public.toIrohaPublicKey())
-
-        client.tx {
-            grantPermissionToken(
-                Permissions.CanTransferUserAssetsToken,
-                aliceAssetId.asJsonString(),
-                joeId,
-            )
-        }
-        client.tx(account = joeId, joeKeyPair) {
-            transferAsset(aliceAssetId, 40, BOB_ACCOUNT_ID)
-        }
-        assertEquals(60, getAccountAmount(ALICE_ACCOUNT_ID, aliceAssetId))
-        assertEquals(140, getAccountAmount(BOB_ACCOUNT_ID, bobAssetId))
-    }
-
-    @Test
-    @WithIroha([AliceHas100XorAndPermissionToBurn::class])
-    @Feature("Assets")
-    @Story("Account burns an asset")
-    @Permission("no_permission_required")
-    @SdkTestId("burn_asset_if_condition")
-    @SdkTestId("not_burn_asset_if_condition_not_met")
-    fun `burn if condition otherwise not burn`(): Unit = runBlocking {
-        val toBurn = 80
-        val initAliceAmount = getAccountAmount()
-
-        sendTransactionToBurnIfCondition(initAliceAmount >= toBurn, DEFAULT_ASSET_ID, toBurn)
-        val aliceAmountAfterBurn = getAccountAmount()
-        assert(aliceAmountAfterBurn == initAliceAmount - toBurn)
-
-        sendTransactionToBurnIfCondition(aliceAmountAfterBurn >= toBurn, DEFAULT_ASSET_ID, toBurn)
-        val finalAliceAmount = getAccountAmount()
-        assert(finalAliceAmount == aliceAmountAfterBurn)
-    }
-
-    @Test
-    @WithIroha([AliceHas100XorAndPermissionToBurn::class])
-    @Feature("Atomicity")
-    @Story("Client sends a pair instructions within transaction")
-    @Permission("no_permission_required")
-    @SdkTestId("pair_instruction")
-    fun `pair`(): Unit = runBlocking {
-        client.sendTransaction {
-            account(super.account)
-            pair(
-                Instructions.burnAsset(DEFAULT_ASSET_ID, 10),
-                Instructions.burnAsset(DEFAULT_ASSET_ID, 20),
-            )
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
-
-        assert(getAccountAmount() == 70L)
-    }
-
-    @Test
-    @WithIroha([AliceHas100XorAndPermissionToBurn::class])
-    @Feature("Atomicity")
-    @Story("Client sends a multiple instructions within transaction")
-    @Permission("no_permission_required")
-    @SdkTestId("multiple_instructions_within_transaction")
-    fun `instruction sequence committed`(): Unit = runBlocking {
-        client.sendTransaction {
-            account(super.account)
-            sequence(
-                Instructions.burnAsset(DEFAULT_ASSET_ID, 10),
-                Instructions.burnAsset(DEFAULT_ASSET_ID, 20),
-                Instructions.burnAsset(DEFAULT_ASSET_ID, 30),
-            )
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
-
-        assert(getAccountAmount() == 40L)
-    }
-
-    @Test
-    @WithIroha([DefaultGenesis::class])
-    @Feature("Atomicity")
-    @Story("Client sends a wrong instruction in transaction")
-    @Permission("no_permission_required")
-    @SdkTestId("instruction_failed")
-    fun `instruction failed`(): Unit = runBlocking {
-        client.sendTransaction {
-            account(super.account)
-            fail("FAIL MESSAGE")
-            buildSigned(super.keyPair)
-        }.also { d ->
-            assertFailsWith<TransactionRejectedException> {
+            client.submit(Transfer.asset(aliceAssetId, BigDecimal(40), BOB_ACCOUNT_ID)).also { d ->
                 withTimeout(txTimeout) { d.await() }
             }
+            assertEquals(60, getAccountAmount(aliceAssetId))
+            assertEquals(140, getAccountAmount(bobAssetId))
+
+            client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, Transfer.asset(bobAssetId, BigDecimal(40), ALICE_ACCOUNT_ID)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            assertEquals(100, getAccountAmount(aliceAssetId))
+            assertEquals(100, getAccountAmount(bobAssetId))
+
+            val joeDomain = "joe_domain".asDomainId()
+            client.submit(Register.domain(joeDomain)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            val joeKeyPair = generateKeyPair()
+            val joeId = AccountId(joeDomain, joeKeyPair.public.toIrohaPublicKey())
+            client.submit(Register.account(joeId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            client.submit(Grant.accountPermission(CanTransferAsset(aliceAssetId), joeId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, Transfer.asset(aliceAssetId, BigDecimal(40), BOB_ACCOUNT_ID)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            assertEquals(60, getAccountAmount(aliceAssetId))
+            assertEquals(140, getAccountAmount(bobAssetId))
         }
-    }
 
     @Test
     @WithIroha([StoreAssetWithMetadata::class])
@@ -851,20 +729,29 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account removes asset metadata")
     @Permission("no_permission_required")
     @SdkTestId("remove_asset_metadata")
-    fun `remove asset`(): Unit = runBlocking {
-        val assetId = StoreAssetWithMetadata.ASSET_ID
-        val assetKey = StoreAssetWithMetadata.ASSET_KEY
+    fun `remove asset`(): Unit =
+        runBlocking {
+            val assetId = StoreAssetWithMetadata.ASSET_ID
+            val assetKey = StoreAssetWithMetadata.ASSET_KEY
 
-        val assetBefore = getAsset(assetId)
-        assertEquals(
-            StoreAssetWithMetadata.ASSET_VALUE,
-            assetBefore.value.cast<AssetValue.Store>().metadata.map[assetKey],
-        )
-        client.tx { removeKeyValue(assetId, assetKey) }
+            val assetBefore = getAsset(assetId)
+            val value =
+                assetBefore.value
+                    .cast<AssetValue.Store>()
+                    .metadata.sortedMapOfName[assetKey]!!
+            assertEquals(StoreAssetWithMetadata.ASSET_VALUE, value.readValue())
+            client.submit(RemoveKeyValue.asset(assetId, assetKey)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
 
-        val assetAfter = getAsset(assetId)
-        assert(assetAfter.value.cast<AssetValue.Store>().metadata.map.isEmpty())
-    }
+            val assetAfter = getAsset(assetId)
+            assert(
+                assetAfter.value
+                    .cast<AssetValue.Store>()
+                    .metadata.sortedMapOfName
+                    .isEmpty(),
+            )
+        }
 
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -876,57 +763,78 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account burns an asset")
     @Permission("no_permission_required")
     @SdkTestId("burn_fixed_asset")
-    fun `check assets with type Fixed are properly minted and burned`(): Unit = runBlocking {
-        client.tx { registerAssetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetValueType.Fixed()) }
+    fun `check assets with type Fixed are properly minted and burned`(): Unit =
+        runBlocking {
+            client.submit(Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.numeric())).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
 
-        // counter to track all changes in balance
-        var counter = BigDecimal.ZERO
-        // count of changes (both mint and burn)
-        val probes = 20
-        val random = SecureRandom()
-        // return positive random number what is never greater than counter
-        val getFpNumber = {
-            BigDecimal(random.nextDouble() + random.nextInt())
-                .abs()
-                .stripTrailingZeros()
-                .remainder(counter, MathContext.DECIMAL64)
-                .setScale(random.nextInt(DEFAULT_SCALE), RoundingMode.DOWN)
-        }
-        val mintAsset: suspend (BigDecimal) -> Unit = {
-            client.tx { mintAsset(DEFAULT_ASSET_ID, it) }
-            counter += it
-        }
-        val burnAsset: suspend (BigDecimal) -> Unit = {
-            client.tx { burnAsset(DEFAULT_ASSET_ID, it) }
-            counter -= it
-        }
-        val assertBalance: suspend (BigDecimal) -> Unit = { expectedBalance ->
-            QueryBuilder.findAccountById(ALICE_ACCOUNT_ID)
-                .account(super.account)
-                .buildSigned(super.keyPair)
-                .let { query -> client.sendQuery(query) }
-                .let { account -> account.assets[DEFAULT_ASSET_ID]?.value }
-                .let { value ->
-                    value?.cast<AssetValue.Fixed>()?.fixed?.fixedPointOfI64 ?: BigDecimal.ZERO
+            // counter to track all changes in balance
+            var counter = BigDecimal.ZERO
+            // count of changes (both mint and burn)
+            val probes = 20
+            val random = SecureRandom()
+            // return positive random number what is never greater than counter
+            val getFpNumber = {
+                BigDecimal(random.nextDouble() + random.nextInt())
+                    .abs()
+                    .stripTrailingZeros()
+                    .remainder(counter, MathContext.DECIMAL64)
+                    .setScale(random.nextInt(DEFAULT_SCALE), RoundingMode.DOWN)
+            }
+            val mintAsset: suspend (BigDecimal) -> Unit = {
+                client.submit(Mint.asset(DEFAULT_ASSET_ID, it)).also { d ->
+                    withTimeout(txTimeout) { d.await() }
                 }
-                .also { actualBalance ->
-                    assertTrue("expected value `$expectedBalance`, but was `$actualBalance`") {
-                        expectedBalance.compareTo(actualBalance) == 0
+                counter += it
+            }
+            val burnAsset: suspend (BigDecimal) -> Unit = {
+                client.submit(Burn.asset(DEFAULT_ASSET_ID, it)).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+                counter -= it
+            }
+            val byAccountIdFilter =
+                CompoundPredicateOfAsset.Atom(
+                    AssetProjectionOfPredicateMarker.Id(
+                        AssetIdProjectionOfPredicateMarker.Account(
+                            AccountIdProjectionOfPredicateMarker.Atom(
+                                AccountIdPredicateAtom.Equals(
+                                    ALICE_ACCOUNT_ID,
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            val assertBalance: suspend (BigDecimal) -> Unit = { expectedBalance ->
+                val asset =
+                    client
+                        .submit(QueryBuilder.findAssets(byAccountIdFilter))
+                        .get(DEFAULT_ASSET_ID)
+
+                asset
+                    ?.value
+                    ?.cast<AssetValue.Numeric>()
+                    ?.numeric
+                    ?.asBigDecimal() ?: BigDecimal.ZERO
+                    .also { actualBalance ->
+                        assertTrue("expected value `$expectedBalance`, but was `$actualBalance`") {
+                            expectedBalance.compareTo(actualBalance) == 0
+                        }
                     }
-                }
-        }
-        assertBalance(counter)
-        mintAsset(BigDecimal.TEN)
-        assertBalance(counter)
-        for (i in 0..probes) {
-            if (i % 2 == 0) {
-                mintAsset(getFpNumber())
-            } else {
-                burnAsset(getFpNumber())
             }
             assertBalance(counter)
+            mintAsset(BigDecimal.TEN)
+            assertBalance(counter)
+            for (i in 0..probes) {
+                if (i % 2 == 0) {
+                    mintAsset(getFpNumber())
+                } else {
+                    burnAsset(getFpNumber())
+                }
+                assertBalance(counter)
+            }
         }
-    }
 
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -934,88 +842,43 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Story("Account registers an asset definition")
     @Permission("no_permission_required")
     @SdkTestId("register_asset_definition_with_metadata")
-    fun `register asset with metadata`(): Unit = runBlocking {
-        val assetKey = Name("asset_metadata_key")
-        val assetValue = Value.String("some string value")
-        val metadata = Metadata(mapOf(assetKey to assetValue))
+    fun `register asset with metadata`(): Unit =
+        runBlocking {
+            val assetKey = "asset_metadata_key".asName()
+            val assetValue = "some string value"
+            val metadata = Metadata(mapOf(assetKey to Json.writeValue(assetValue)))
 
-        client.tx {
-            registerAssetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetValueType.Store(), metadata)
-        }
-
-        QueryBuilder.findAssetDefinitionKeyValueByIdAndKey(DEFAULT_ASSET_DEFINITION_ID, assetKey)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { value ->
-                Assertions.assertEquals(
-                    value.cast<Value.String>().string,
-                    assetValue.string,
-                )
+            client.submit(Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.Store(), metadata = metadata)).also { d ->
+                withTimeout(txTimeout) { d.await() }
             }
-    }
+
+            client
+                .submit(QueryBuilder.findAssetDefinitionById(DEFAULT_ASSET_DEFINITION_ID))!!
+                .also { assertEquals(assetValue, it.metadata.sortedMapOfName[assetKey]!!.readValue()) }
+        }
 
     @Test
-    @WithIroha([DefaultGenesis::class], fetchSize = 111)
-    fun `iroha respond with given fetch size`(): Unit = runBlocking {
-        val fetchSize = 111
-        repeat(2) { i ->
-            val isi = mutableListOf<InstructionExpr>()
-            val tx = TransactionBuilder {
-                account(ALICE_ACCOUNT_ID)
-            }
-            repeat(100) { j ->
-                val definitionId = AssetDefinitionId("ASSET_${j}_$i".asName(), DEFAULT_DOMAIN_ID)
-                isi.add(Instructions.registerAssetDefinition(definitionId, AssetValueType.Store()))
-                isi.add(
-                    Instructions.setKeyValue(
-                        AssetId(definitionId, ALICE_ACCOUNT_ID),
-                        randomAlphabetic(10).asName(),
-                        randomAlphabetic(100).asValue(),
-                    ),
-                )
-            }
-            tx.instructions(isi)
-
-            client.sendTransaction { tx.buildSigned(ALICE_KEYPAIR) }.let {
-                withTimeout(txTimeout) {
-                    it.await()
-                }
-            }
-        }
-
-        val query = QueryBuilder.findAllAssets()
-            .account(ALICE_ACCOUNT_ID)
-            .buildSigned(ALICE_KEYPAIR)
-        val method = Iroha2Client::class.declaredMemberFunctions.firstOrNull { it.name == "sendQueryRequest" }
-
-        val response = method?.let {
-            it.isAccessible = true
-            it.callSuspend(client, query, null, null, null, null)
-        }
-        val vec = response?.cast<BatchedResponseOfValue.V1>()?.batchedResponseV1OfValue
-            ?.cast<BatchedResponseV1OfValue>()?.batch
-            ?.cast<Value.Vec>()?.vec
-
-        assertEquals(fetchSize, vec?.size)
-    }
-
-    @Test
-    @WithIroha([DefaultGenesis::class])
+    @WithIroha([DefaultGenesis::class, AliceHasPermissionToRegisterDomain::class])
     @Feature("Domains")
     @Story("Account registers a domain")
     @Permission("no_permission_required")
     @SdkTestId("register_existence_domain")
-    fun `double domain registration should fail`(): Unit = runBlocking {
-        val domainId = UUID.randomUUID().toString().asDomainId()
-        client.tx { registerDomain(domainId) }
-        assertThrows<TransactionRejectedException> {
-            runBlocking { client.tx { registerDomain(domainId) } }
+    fun `double domain registration should fail`(): Unit =
+        runBlocking {
+            val domainId = UUID.randomUUID().toString().asDomainId()
+            client.submit(Register.domain(domainId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            assertThrows<TransactionRejectedException> {
+                runBlocking { client.submit(Register.domain(domainId)) }
+                    .also { d ->
+                        withTimeout(txTimeout) { d.await() }
+                    }
+            }
         }
-    }
 
     @Test
-    @WithIroha([BobCanUnregisterAnyRole::class])
+    @WithIroha([BobCanManageRoles::class, BobHasPermissionToRegisterDomain::class])
     @Feature("Assets")
     @Story("Account registers an asset definition")
     @SdkTestId("register_asset_definition_with_store_value_type")
@@ -1028,76 +891,80 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Permission("CanSetKeyValueInUserAsset")
     @Feature("Accounts")
     @SdkTestId("set_key_value_in_foreign_asset_after_granting_role")
-    fun `register and grant role to account and then revoke it`(): Unit = runBlocking {
-        val assetId = AssetId(DEFAULT_ASSET_DEFINITION_ID, BOB_ACCOUNT_ID)
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            registerAssetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetValueType.Store())
-        }
+    fun `register and grant role to account and then revoke it`(): Unit =
+        runBlocking {
+            val domainId = "Kingdom".asDomainId()
+            val assetDefinitionName = AssetDefinitionId(domainId, "kita".asName())
+            client
+                .submitAs(
+                    BOB_ACCOUNT_ID,
+                    BOB_KEYPAIR,
+                    Register.domain(domainId),
+                    Register.assetDefinition(assetDefinitionName, AssetType.Store()),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
 
-        val roleId = RoleId("BOB_ASSET_ACCESS".asName())
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            registerRole(
-                roleId,
-                PermissionToken(
-                    Permissions.CanSetKeyValueUserAssetsToken.type,
-                    assetId.asStringWithJson(),
-                ),
-                PermissionToken(
-                    Permissions.CanRemoveKeyValueInUserAssets.type,
-                    assetId.asStringWithJson(),
-                ),
-            )
-            grantRole(roleId, ALICE_ACCOUNT_ID)
-            setKeyValue(assetId, "key".asName(), "value".asValue())
-        }
+            val assetId = AssetId(BOB_ACCOUNT_ID, assetDefinitionName)
+            val roleId = RoleId("BOB_ASSET_ACCESS".asName())
+            client
+                .submitAs(
+                    BOB_ACCOUNT_ID,
+                    BOB_KEYPAIR,
+                    Register.role(BOB_ACCOUNT_ID, roleId),
+                    Grant.accountRole(roleId, ALICE_ACCOUNT_ID),
+                    SetKeyValue.asset(assetId, "key".asName(), "value"),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
 
-        QueryBuilder.findAssetById(assetId)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { asset ->
-                assertTrue(
-                    asset.value.cast<AssetValue.Store>()
-                        .metadata.map
-                        .containsValue("value".asValue()),
-                )
+            client
+                .submit(QueryBuilder.findAssetById(assetId))
+                .also { asset ->
+                    assertEquals(
+                        asset!!
+                            .value
+                            .cast<AssetValue.Store>()
+                            .metadata.sortedMapOfName["key".asName()]!!
+                            .readValue(),
+                        "value",
+                    )
+                }
+
+            client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, Revoke.accountRole(roleId, ALICE_ACCOUNT_ID)).also { d ->
+                withTimeout(txTimeout) { d.await() }
             }
+            client
+                .submit(QueryBuilder.findRolesByAccountId(ALICE_ACCOUNT_ID).signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
+                .also { roles ->
+                    assertTrue(
+                        roles.isEmpty(),
+                    )
+                }
+            client
+                .submit(QueryBuilder.findRoles().signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
+                .firstOrNull { it.id == roleId }
+                .also { assertNotNull(it) }
 
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            revokeRole(roleId, ALICE_ACCOUNT_ID)
+            client
+                .submitAs(
+                    BOB_ACCOUNT_ID,
+                    BOB_KEYPAIR,
+                    Unregister.role(roleId),
+                ).also { d ->
+                    withTimeout(txTimeout) { d.await() }
+                }
+            client
+                .submit(QueryBuilder.findRoles().signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
+                .firstOrNull { it.id == roleId }
+                .also { assertNull(it) }
         }
-        QueryBuilder.findRolesByAccountId(ALICE_ACCOUNT_ID)
-            .account(BOB_ACCOUNT_ID)
-            .buildSigned(BOB_KEYPAIR)
-            .let { query -> client.sendQuery(query) }
-            .also { roles ->
-                assertTrue(
-                    roles.isEmpty(),
-                )
-            }
-        QueryBuilder.findAllRoles()
-            .account(BOB_ACCOUNT_ID)
-            .buildSigned(BOB_KEYPAIR)
-            .let { query -> client.sendQuery(query) }
-            .firstOrNull { it.id == roleId }
-            .also { assertNotNull(it) }
-
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            unregisterRole(roleId)
-        }
-        QueryBuilder.findAllRoles()
-            .account(BOB_ACCOUNT_ID)
-            .buildSigned(BOB_KEYPAIR)
-            .let { query -> client.sendQuery(query) }
-            .firstOrNull { it.id == roleId }
-            .also { assertNull(it) }
-    }
 
     @Test
     @WithIroha(
         [
             DefaultGenesis::class,
-            AliceHas100XorAndPermissionToBurn::class,
+            AliceHas100XorAndPermissionToMintAndBurn::class,
             StoreAssetWithMetadata::class,
             AliceHasRoleWithAccessToBobsMetadata::class,
             AliceWithTestAssets::class,
@@ -1110,159 +977,144 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     )
     @Feature("Configurations")
     @Permission("no_permission_required")
-    fun `multiple genesis`(): Unit = runBlocking {
-        val assetId = StoreAssetWithMetadata.ASSET_ID
-        val assetKey = StoreAssetWithMetadata.ASSET_KEY
+    fun `multiple genesis`(): Unit =
+        runBlocking {
+            val assetId = StoreAssetWithMetadata.ASSET_ID
+            val assetKey = StoreAssetWithMetadata.ASSET_KEY
 
-        val assetBefore = getAsset(assetId)
-        assertEquals(
-            StoreAssetWithMetadata.ASSET_VALUE,
-            assetBefore.value.cast<AssetValue.Store>().metadata.map[assetKey],
-        )
-        QueryBuilder.findAccountById(ALICE_ACCOUNT_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { alice ->
-                assertEquals(
-                    alice.metadata.map[RubbishToTestMultipleGenesis.ALICE_KEY_VALUE.asName()],
-                    RubbishToTestMultipleGenesis.ALICE_KEY_VALUE.asValue(),
-                )
-            }
-        QueryBuilder.findAccountById(BOB_ACCOUNT_ID)
-            .account(BOB_ACCOUNT_ID)
-            .buildSigned(BOB_KEYPAIR)
-            .let { query -> client.sendQuery(query) }
-            .also { bob ->
-                assertEquals(
-                    bob.metadata.map[RubbishToTestMultipleGenesis.BOB_KEY_VALUE.asName()],
-                    RubbishToTestMultipleGenesis.BOB_KEY_VALUE.asValue(),
-                )
-            }
-        QueryBuilder.findDomainById(DEFAULT_DOMAIN_ID)
-            .account(super.account)
-            .buildSigned(super.keyPair)
-            .let { query -> client.sendQuery(query) }
-            .also { domain ->
-                assertEquals(
-                    domain.metadata.map[RubbishToTestMultipleGenesis.DOMAIN_KEY_VALUE.asName()],
-                    RubbishToTestMultipleGenesis.DOMAIN_KEY_VALUE.asValue(),
-                )
-            }
-    }
+            val assetBefore = getAsset(assetId)
+            assertEquals(
+                StoreAssetWithMetadata.ASSET_VALUE,
+                assetBefore.value
+                    .cast<AssetValue.Store>()
+                    .metadata.sortedMapOfName[assetKey]!!
+                    .readValue(),
+            )
+            client
+                .submit(QueryBuilder.findAccountById(ALICE_ACCOUNT_ID).signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
+                .also { alice ->
+                    assertEquals(
+                        RubbishToTestMultipleGenesis.ALICE_KEY_VALUE,
+                        alice!!.metadata.sortedMapOfName[RubbishToTestMultipleGenesis.ALICE_KEY_VALUE.asName()]!!.readValue(),
+                    )
+                }
+            client
+                .submit(QueryBuilder.findAccountById(BOB_ACCOUNT_ID).signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
+                .also { bob ->
+                    assertEquals(
+                        RubbishToTestMultipleGenesis.BOB_KEY_VALUE,
+                        bob!!.metadata.sortedMapOfName[RubbishToTestMultipleGenesis.BOB_KEY_VALUE.asName()]!!.readValue(),
+                    )
+                }
+            client
+                .submit(QueryBuilder.findDomainById(DEFAULT_DOMAIN_ID))
+                .also { domain ->
+                    assertEquals(
+                        RubbishToTestMultipleGenesis.DOMAIN_KEY_VALUE,
+                        domain!!.metadata.sortedMapOfName[RubbishToTestMultipleGenesis.DOMAIN_KEY_VALUE.asName()]!!.readValue(),
+                    )
+                }
+        }
 
     @Test
     @WithIroha([WithDomainTransferredToBob::class])
     @Feature("Domains")
     @Story("Account transfers domain ownership")
     @SdkTestId("transfer_domain_ownership_in_genesis")
-    fun `transfer domain ownership in genesis`(): Unit = runBlocking {
-        val key = randomAlphabetic(5).asName()
-        val value = randomAlphabetic(5).asValue()
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-            setKeyValue(WithDomainTransferredToBob.DOMAIN_ID, key, value)
+    fun `transfer domain ownership in genesis`(): Unit =
+        runBlocking {
+            val key = randomAlphabetic(5).asName()
+            val value = randomAlphabetic(5)
+            client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, SetKeyValue.domain(WithDomainTransferredToBob.DOMAIN_ID, key, value)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            val extractedValue: String =
+                client
+                    .submit(QueryBuilder.findDomainById(WithDomainTransferredToBob.DOMAIN_ID))!!
+                    .metadata.sortedMapOfName[key]!!
+                    .readValue()
+            assertEquals(value, extractedValue)
         }
-        val extractedValue = QueryBuilder.findDomainById(WithDomainTransferredToBob.DOMAIN_ID)
-            .account(ALICE_ACCOUNT_ID)
-            .buildSigned(ALICE_KEYPAIR)
-            .let { query -> client.sendQuery(query) }
-            .metadata.map[key]
-        assertEquals(value.string, extractedValue?.cast<Value.String>()?.string)
-    }
 
     @Test
-    @WithIroha([DefaultGenesis::class])
+    @WithIroha([DefaultGenesis::class, AliceHasPermissionToRegisterDomain::class])
     @Feature("Domains")
     @Story("Account transfers domain ownership")
     @SdkTestId("transfer_domain_ownership")
-    fun `transfer domain ownership`(): Unit = runBlocking {
-        val domainId = "Kingdom".asDomainId()
-        client.tx(ALICE_ACCOUNT_ID, ALICE_KEYPAIR) { registerDomain(domainId) }
-
-        assertFailsWith(TransactionRejectedException::class) {
-            client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) {
-                setKeyValue(domainId, randomAlphabetic(5).asName(), randomAlphabetic(5).asValue())
+    fun `transfer domain ownership`(): Unit =
+        runBlocking {
+            val domainId = "Kingdom".asDomainId()
+            client.submit(Register.domain(domainId)).also { d ->
+                withTimeout(txTimeout) { d.await() }
             }
+
+            assertFailsWith(TransactionRejectedException::class) {
+                client
+                    .submitAs(
+                        BOB_ACCOUNT_ID,
+                        BOB_KEYPAIR,
+                        SetKeyValue.domain(domainId, randomAlphabetic(5).asName(), randomAlphabetic(5)),
+                    ).also { d ->
+                        withTimeout(txTimeout) { d.await() }
+                    }
+            }
+            val query =
+                QueryBuilder
+                    .findDomainById(domainId)
+                    .signAs(ALICE_ACCOUNT_ID, ALICE_KEYPAIR)
+            var kingdomDomainOwnedBy = client.submit(query)!!.ownedBy
+            assertEquals(ALICE_ACCOUNT_ID, kingdomDomainOwnedBy)
+
+            client.submit(Transfer.domain(ALICE_ACCOUNT_ID, domainId, BOB_ACCOUNT_ID)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+            kingdomDomainOwnedBy = client.submit(query)!!.ownedBy
+            assertEquals(BOB_ACCOUNT_ID, kingdomDomainOwnedBy)
+
+            val key = randomAlphabetic(5).asName()
+            val value = randomAlphabetic(5)
+            client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, SetKeyValue.domain(domainId, key, value)).also { d ->
+                withTimeout(txTimeout) { d.await() }
+            }
+
+            val extractedValue: String =
+                client
+                    .submit(QueryBuilder.findDomainById(domainId))!!
+                    .metadata.sortedMapOfName[key]!!
+                    .readValue()
+            assertEquals(value, extractedValue)
         }
-        var kingdomDomainOwnedBy = QueryBuilder.findDomainById(domainId)
-            .account(ALICE_ACCOUNT_ID)
-            .buildSigned(ALICE_KEYPAIR)
-            .let { query -> client.sendQuery(query) }.ownedBy
-        assertEquals(ALICE_ACCOUNT_ID, kingdomDomainOwnedBy)
-
-        client.tx(ALICE_ACCOUNT_ID, ALICE_KEYPAIR) {
-            transferDomainOwnership(ALICE_ACCOUNT_ID, IdBox.DomainId(domainId), BOB_ACCOUNT_ID)
-        }
-        kingdomDomainOwnedBy = QueryBuilder.findDomainById(domainId)
-            .account(ALICE_ACCOUNT_ID)
-            .buildSigned(ALICE_KEYPAIR)
-            .let { query -> client.sendQuery(query) }.ownedBy
-        assertEquals(BOB_ACCOUNT_ID, kingdomDomainOwnedBy)
-
-        val key = randomAlphabetic(5).asName()
-        val value = randomAlphabetic(5).asValue()
-        client.tx(BOB_ACCOUNT_ID, BOB_KEYPAIR) { setKeyValue(domainId, key, value) }
-
-        val extractedValue = QueryBuilder.findDomainById(domainId)
-            .account(ALICE_ACCOUNT_ID)
-            .buildSigned(ALICE_KEYPAIR)
-            .let { query -> client.sendQuery(query) }
-            .metadata.map[key]
-        assertEquals(value.string, extractedValue?.cast<Value.String>()?.string)
-    }
 
     @Test
+    @Permission("no_permission_required")
+    @Feature("Сonfiguration")
+    @Story("Initiator starts network with fat genesis")
+    @SdkTestId("initiator_start_network_with_fat_genesis")
     @WithIroha([FatGenesis::class])
-    fun `fat genesis apply`(): Unit = runBlocking {
-        QueryBuilder.findAllAccounts()
-            .account(ALICE_ACCOUNT_ID)
-            .buildSigned(ALICE_KEYPAIR)
-            .let { query -> client.sendQuery(query) }
-            .also { accounts -> assert(accounts.any { it.id == ALICE_ACCOUNT_ID }) }
-            .also { accounts -> assert(accounts.any { it.id == BOB_ACCOUNT_ID }) }
-    }
-
-    private suspend fun registerAccount(id: AccountId, publicKey: PublicKey) {
-        client.sendTransaction {
-            account(super.account)
-            registerAccount(id, listOf(publicKey))
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
-    }
-
-    private suspend fun getAccountAmount(
-        accountId: AccountId = ALICE_ACCOUNT_ID,
-        assetId: AssetId = DEFAULT_ASSET_ID,
-    ) = QueryBuilder.findAccountById(accountId)
-        .account(super.account)
-        .buildSigned(super.keyPair)
-        .let { query ->
-            client.sendQuery(query).assets[assetId]?.value
-        }.let { value ->
-            (value as? AssetValue.Quantity)?.u32 ?: 0
+    fun `fat genesis apply`(): Unit =
+        runBlocking {
+            client
+                .submit(QueryBuilder.findAccounts())
+                .also { accounts -> assert(accounts.any { it.id == ALICE_ACCOUNT_ID }) }
+                .also { accounts -> assert(accounts.any { it.id == BOB_ACCOUNT_ID }) }
         }
 
-    private suspend fun sendTransactionToBurnIfCondition(condition: Boolean, assetId: AssetId, toBurn: Int) {
-        client.sendTransaction {
-            account(super.account)
-            `if`(
-                condition = condition,
-                then = Instructions.burnAsset(assetId, toBurn),
-                otherwise = Instructions.burnAsset(assetId, 0),
-            )
-            buildSigned(super.keyPair)
-        }.also { d ->
-            withTimeout(txTimeout) { d.await() }
-        }
-    }
+    private suspend fun getAccountAmount(assetId: AssetId = DEFAULT_ASSET_ID) =
+        client
+            .submit(
+                QueryBuilder
+                    .findAssetById(assetId),
+            )!!
+            .value
+            .let { value ->
+                (value as AssetValue.Numeric).numeric.asLong()
+            }
 
-    private suspend fun getAsset(assetId: AssetId? = null) = QueryBuilder
-        .findAssetById(assetId ?: DEFAULT_ASSET_ID)
-        .account(super.account)
-        .buildSigned(super.keyPair)
-        .let { query ->
-            client.sendQuery(query)
-        }
+    private suspend fun getAsset(assetId: AssetId? = null) =
+        client.submit(
+            QueryBuilder
+                .findAssetById(assetId ?: DEFAULT_ASSET_ID),
+        )!!
+
+    private fun List<Asset>.get(id: AssetId) = this.find { it.id == id }
 }

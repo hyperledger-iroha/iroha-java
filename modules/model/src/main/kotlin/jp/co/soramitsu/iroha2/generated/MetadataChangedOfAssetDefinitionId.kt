@@ -16,29 +16,34 @@ import kotlin.Unit
  * Generated from 'MetadataChangedOfAssetDefinitionId' regular structure
  */
 public data class MetadataChangedOfAssetDefinitionId(
-    public val targetId: AssetDefinitionId,
+    public val target: AssetDefinitionId,
     public val key: Name,
-    public val `value`: Value,
+    public val `value`: Json,
 ) {
     public companion object :
         ScaleReader<MetadataChangedOfAssetDefinitionId>,
         ScaleWriter<MetadataChangedOfAssetDefinitionId> {
-        override fun read(reader: ScaleCodecReader): MetadataChangedOfAssetDefinitionId = try {
-            MetadataChangedOfAssetDefinitionId(
-                AssetDefinitionId.read(reader),
-                Name.read(reader),
-                Value.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): MetadataChangedOfAssetDefinitionId =
+            try {
+                MetadataChangedOfAssetDefinitionId(
+                    AssetDefinitionId.read(reader),
+                    Name.read(reader),
+                    Json.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: MetadataChangedOfAssetDefinitionId): Unit = try {
-            AssetDefinitionId.write(writer, instance.targetId)
-            Name.write(writer, instance.key)
-            Value.write(writer, instance.`value`)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: MetadataChangedOfAssetDefinitionId,
+        ): Unit =
+            try {
+                AssetDefinitionId.write(writer, instance.target)
+                Name.write(writer, instance.key)
+                Json.write(writer, instance.`value`)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

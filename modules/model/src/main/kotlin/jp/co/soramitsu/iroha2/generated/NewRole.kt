@@ -17,20 +17,28 @@ import kotlin.Unit
  */
 public data class NewRole(
     public val `inner`: Role,
+    public val grantTo: AccountId,
 ) {
     public companion object : ScaleReader<NewRole>, ScaleWriter<NewRole> {
-        override fun read(reader: ScaleCodecReader): NewRole = try {
-            NewRole(
-                Role.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): NewRole =
+            try {
+                NewRole(
+                    Role.read(reader),
+                    AccountId.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: NewRole): Unit = try {
-            Role.write(writer, instance.`inner`)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: NewRole,
+        ): Unit =
+            try {
+                Role.write(writer, instance.`inner`)
+                AccountId.write(writer, instance.grantTo)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

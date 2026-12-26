@@ -1,13 +1,8 @@
 dependencies {
     implementation project(":model")
 
-    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlinVer"
     implementation "com.fasterxml.jackson.core:jackson-databind:$jacksonKotlinVer"
-
     implementation "com.squareup:kotlinpoet:$kotlinPoetVer"
-
-    testImplementation "org.jetbrains.kotlin:kotlin-test-junit5:$kotlinVer"
-    testImplementation "org.jetbrains.kotlin:kotlin-test:$kotlinVer"
 }
 
 task generate(type: JavaExec) {
@@ -19,4 +14,10 @@ task generate(type: JavaExec) {
     // Schema file expected to be found in classpath
     args "schemaFileName=schema.json"
     finalizedBy ':model:formatKotlin'
+}
+
+jacocoTestReport {
+    mustRunAfter(":admin-client:jacocoTestReport")
+    mustRunAfter(":block:jacocoTestReport")
+    mustRunAfter(":client:jacocoTestReport")
 }

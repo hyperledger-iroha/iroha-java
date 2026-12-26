@@ -16,29 +16,34 @@ import kotlin.Unit
  * Generated from 'MetadataChangedOfAssetId' regular structure
  */
 public data class MetadataChangedOfAssetId(
-    public val targetId: AssetId,
+    public val target: AssetId,
     public val key: Name,
-    public val `value`: Value,
+    public val `value`: Json,
 ) {
     public companion object :
         ScaleReader<MetadataChangedOfAssetId>,
         ScaleWriter<MetadataChangedOfAssetId> {
-        override fun read(reader: ScaleCodecReader): MetadataChangedOfAssetId = try {
-            MetadataChangedOfAssetId(
-                AssetId.read(reader),
-                Name.read(reader),
-                Value.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): MetadataChangedOfAssetId =
+            try {
+                MetadataChangedOfAssetId(
+                    AssetId.read(reader),
+                    Name.read(reader),
+                    Json.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: MetadataChangedOfAssetId): Unit = try {
-            AssetId.write(writer, instance.targetId)
-            Name.write(writer, instance.key)
-            Value.write(writer, instance.`value`)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: MetadataChangedOfAssetId,
+        ): Unit =
+            try {
+                AssetId.write(writer, instance.target)
+                Name.write(writer, instance.key)
+                Json.write(writer, instance.`value`)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

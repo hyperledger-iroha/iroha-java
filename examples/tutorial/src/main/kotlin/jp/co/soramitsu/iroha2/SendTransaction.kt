@@ -1,113 +1,75 @@
 package jp.co.soramitsu.iroha2
 
-import jp.co.soramitsu.iroha2.generated.AccountId
+import jp.co.soramitsu.iroha2.generated.AssetId
+import jp.co.soramitsu.iroha2.generated.AssetType
 import jp.co.soramitsu.iroha2.generated.AssetValue
-import jp.co.soramitsu.iroha2.generated.AssetValueType
+import jp.co.soramitsu.iroha2.generated.Json
 import jp.co.soramitsu.iroha2.generated.Metadata
 import jp.co.soramitsu.iroha2.generated.Mintable
 import jp.co.soramitsu.iroha2.generated.Name
-import jp.co.soramitsu.iroha2.generated.PublicKey
-import jp.co.soramitsu.iroha2.generated.Value
+import jp.co.soramitsu.iroha2.transaction.Burn
+import jp.co.soramitsu.iroha2.transaction.Register
+import jp.co.soramitsu.iroha2.transaction.Transfer
 import kotlinx.coroutines.withTimeout
-import java.security.KeyPair
+import java.math.BigDecimal
 
 class SendTransaction(
     private val client: AdminIroha2Client,
-    private val admin: AccountId,
-    private val keyPair: KeyPair,
     private val timeout: Long = 10000,
 ) {
-
     suspend fun registerDomain(
         id: String,
-        metadata: Map<Name, Value> = mapOf(),
-        admin: AccountId = this.admin,
-        keyPair: KeyPair = this.keyPair,
+        metadata: Map<Name, Json> = mapOf(),
     ) {
-        client.sendTransaction {
-            account(admin)
-            this.registerDomain(id.asDomainId(), metadata)
-            buildSigned(keyPair)
-        }.also {
+        client.submit(Register.domain(id.asDomainId(), metadata)).also {
             withTimeout(timeout) { it.await() }
         }
     }
 
     suspend fun registerAccount(
         id: String,
-        signatories: List<PublicKey>,
-        metadata: Map<Name, Value> = mapOf(),
-        admin: AccountId = this.admin,
-        keyPair: KeyPair = this.keyPair,
+        metadata: Map<Name, Json> = mapOf(),
     ) {
-        client.sendTransaction {
-            account(admin)
-            this.registerAccount(id.asAccountId(), signatories, Metadata(metadata))
-            buildSigned(keyPair)
-        }.also {
+        client.submit(Register.account(id.asAccountId(), Metadata(metadata))).also {
             withTimeout(timeout) { it.await() }
         }
     }
 
     suspend fun registerAssetDefinition(
         id: String,
-        type: AssetValueType = AssetValueType.Store(),
-        metadata: Map<Name, Value> = mapOf(),
+        type: AssetType = AssetType.Store(),
+        metadata: Map<Name, Json> = mapOf(),
         mintable: Mintable = Mintable.Infinitely(),
-        admin: AccountId = this.admin,
-        keyPair: KeyPair = this.keyPair,
     ) {
-        client.sendTransaction {
-            account(admin)
-            this.registerAssetDefinition(id.asAssetDefinitionId(), type, Metadata(metadata), mintable)
-            buildSigned(keyPair)
-        }.also {
+        client.submit(Register.assetDefinition(id.asAssetDefinitionId(), type, mintable, metadata = Metadata(metadata))).also {
             withTimeout(timeout) { it.await() }
         }
     }
 
     suspend fun registerAsset(
-        id: String,
+        id: AssetId,
         value: AssetValue,
-        admin: AccountId = this.admin,
-        keyPair: KeyPair = this.keyPair,
     ) {
-        client.sendTransaction {
-            account(admin)
-            this.registerAsset(id.asAssetId(), value)
-            buildSigned(keyPair)
-        }.also {
+        client.submit(Register.asset(id, value)).also {
             withTimeout(timeout) { it.await() }
         }
     }
 
     suspend fun transferAsset(
-        from: String,
-        value: Int,
+        from: AssetId,
+        value: BigDecimal,
         to: String,
-        admin: AccountId = this.admin,
-        keyPair: KeyPair = this.keyPair,
     ) {
-        client.sendTransaction {
-            account(admin)
-            this.transferAsset(from.asAssetId(), value, to.asAccountId())
-            buildSigned(keyPair)
-        }.also {
+        client.submit(Transfer.asset(from, value, to.asAccountId())).also {
             withTimeout(timeout) { it.await() }
         }
     }
 
     suspend fun burnAssets(
-        assetId: String,
-        value: Int,
-        admin: AccountId = this.admin,
-        keyPair: KeyPair = this.keyPair,
+        assetId: AssetId,
+        value: BigDecimal,
     ) {
-        client.sendTransaction {
-            account(admin)
-            this.burnAsset(assetId.asAssetId(), value)
-            buildSigned(keyPair)
-        }.also {
+        client.submit(Burn.asset(assetId, value)).also {
             withTimeout(timeout) { it.await() }
         }
     }

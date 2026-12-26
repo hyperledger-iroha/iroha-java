@@ -16,21 +16,26 @@ import kotlin.Unit
  * Generated from 'EventMessage' regular structure
  */
 public data class EventMessage(
-    public val event: Event,
+    public val eventBox: EventBox,
 ) {
     public companion object : ScaleReader<EventMessage>, ScaleWriter<EventMessage> {
-        override fun read(reader: ScaleCodecReader): EventMessage = try {
-            EventMessage(
-                Event.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): EventMessage =
+            try {
+                EventMessage(
+                    EventBox.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: EventMessage): Unit = try {
-            Event.write(writer, instance.event)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: EventMessage,
+        ): Unit =
+            try {
+                EventBox.write(writer, instance.eventBox)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

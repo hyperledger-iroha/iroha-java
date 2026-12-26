@@ -9,8 +9,6 @@ import jp.co.soramitsu.iroha2.codec.ScaleCodecWriter
 import jp.co.soramitsu.iroha2.codec.ScaleReader
 import jp.co.soramitsu.iroha2.codec.ScaleWriter
 import jp.co.soramitsu.iroha2.wrapException
-import kotlin.Any
-import kotlin.Boolean
 import kotlin.Int
 import kotlin.Unit
 
@@ -25,18 +23,12 @@ public sealed class ExecutorEvent : ModelEnum {
      */
     public abstract fun discriminant(): Int
 
-    override fun equals(other: Any?): Boolean = when (this) {
-        is Upgraded -> Upgraded.equals(this, other)
-        else -> super.equals(other) }
-
-    override fun hashCode(): Int = when (this) {
-        is Upgraded -> Upgraded.hashCode()
-        else -> super.hashCode() }
-
     /**
      * 'Upgraded' variant
      */
-    public class Upgraded : ExecutorEvent() {
+    public data class Upgraded(
+        public val executorUpgrade: ExecutorUpgrade,
+    ) : ExecutorEvent() {
         override fun discriminant(): Int = DISCRIMINANT
 
         public companion object :
@@ -44,42 +36,43 @@ public sealed class ExecutorEvent : ModelEnum {
             ScaleWriter<jp.co.soramitsu.iroha2.generated.ExecutorEvent.Upgraded> {
             public const val DISCRIMINANT: Int = 0
 
-            override fun read(reader: ScaleCodecReader): jp.co.soramitsu.iroha2.generated.ExecutorEvent.Upgraded = try {
-                Upgraded()
-            } catch (ex: Exception) {
-                throw wrapException(ex)
-            }
+            override fun read(reader: ScaleCodecReader): jp.co.soramitsu.iroha2.generated.ExecutorEvent.Upgraded =
+                try {
+                    Upgraded(
+                        ExecutorUpgrade.read(reader),
+                    )
+                } catch (ex: Exception) {
+                    throw wrapException(ex)
+                }
 
             override fun write(
                 writer: ScaleCodecWriter,
                 instance: jp.co.soramitsu.iroha2.generated.ExecutorEvent.Upgraded,
-            ): Unit = try {
-            } catch (ex: Exception) {
-                throw wrapException(ex)
-            }
-
-            public fun equals(o1: jp.co.soramitsu.iroha2.generated.ExecutorEvent.Upgraded, o2: Any?): Boolean = when (o2) {
-                null -> false
-                else -> o2::class == o1::class
-            }
-
-            override fun hashCode(): Int = ".ExecutorEvent.Upgraded".hashCode()
+            ): Unit =
+                try {
+                    ExecutorUpgrade.write(writer, instance.executorUpgrade)
+                } catch (ex: Exception) {
+                    throw wrapException(ex)
+                }
         }
     }
 
     public companion object : ScaleReader<ExecutorEvent>, ScaleWriter<ExecutorEvent> {
-        override fun read(reader: ScaleCodecReader): ExecutorEvent = when (
-            val discriminant =
-                reader.readUByte()
-        ) {
-            0 -> Upgraded.read(reader)
-            else -> throw RuntimeException("Unresolved discriminant of the enum variant: $discriminant") }
+        override fun read(reader: ScaleCodecReader): ExecutorEvent =
+            when (val discriminant = reader.readUByte()) {
+                0 -> Upgraded.read(reader)
+                else -> throw RuntimeException("Unresolved discriminant of the enum variant: $discriminant")
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: ExecutorEvent) {
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: ExecutorEvent,
+        ) {
             writer.directWrite(instance.discriminant())
             when (val discriminant = instance.discriminant()) {
                 0 -> Upgraded.write(writer, instance as Upgraded)
-                else -> throw RuntimeException("Unresolved discriminant of the enum variant: $discriminant") }
+                else -> throw RuntimeException("Unresolved discriminant of the enum variant: $discriminant")
+            }
         }
     }
 }

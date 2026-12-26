@@ -16,26 +16,31 @@ import kotlin.Unit
  * Generated from 'AssetDefinitionOwnerChanged' regular structure
  */
 public data class AssetDefinitionOwnerChanged(
-    public val assetDefinitionId: AssetDefinitionId,
+    public val assetDefinition: AssetDefinitionId,
     public val newOwner: AccountId,
 ) {
     public companion object :
         ScaleReader<AssetDefinitionOwnerChanged>,
         ScaleWriter<AssetDefinitionOwnerChanged> {
-        override fun read(reader: ScaleCodecReader): AssetDefinitionOwnerChanged = try {
-            AssetDefinitionOwnerChanged(
-                AssetDefinitionId.read(reader),
-                AccountId.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): AssetDefinitionOwnerChanged =
+            try {
+                AssetDefinitionOwnerChanged(
+                    AssetDefinitionId.read(reader),
+                    AccountId.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: AssetDefinitionOwnerChanged): Unit = try {
-            AssetDefinitionId.write(writer, instance.assetDefinitionId)
-            AccountId.write(writer, instance.newOwner)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: AssetDefinitionOwnerChanged,
+        ): Unit =
+            try {
+                AssetDefinitionId.write(writer, instance.assetDefinition)
+                AccountId.write(writer, instance.newOwner)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

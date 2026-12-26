@@ -3,345 +3,292 @@ package jp.co.soramitsu.iroha2
 import jp.co.soramitsu.iroha2.generated.Account
 import jp.co.soramitsu.iroha2.generated.Asset
 import jp.co.soramitsu.iroha2.generated.AssetDefinition
-import jp.co.soramitsu.iroha2.generated.BatchedResponseOfValue
 import jp.co.soramitsu.iroha2.generated.BlockHeader
+import jp.co.soramitsu.iroha2.generated.CommittedTransaction
 import jp.co.soramitsu.iroha2.generated.Domain
-import jp.co.soramitsu.iroha2.generated.IdBox
-import jp.co.soramitsu.iroha2.generated.IdentifiableBox
-import jp.co.soramitsu.iroha2.generated.NumericValue
-import jp.co.soramitsu.iroha2.generated.Peer
-import jp.co.soramitsu.iroha2.generated.PermissionToken
-import jp.co.soramitsu.iroha2.generated.PermissionTokenSchema
+import jp.co.soramitsu.iroha2.generated.PeerId
+import jp.co.soramitsu.iroha2.generated.Permission
+import jp.co.soramitsu.iroha2.generated.QueryOutputBatchBox
+import jp.co.soramitsu.iroha2.generated.QueryResponse
 import jp.co.soramitsu.iroha2.generated.Role
 import jp.co.soramitsu.iroha2.generated.RoleId
 import jp.co.soramitsu.iroha2.generated.SignedBlock
-import jp.co.soramitsu.iroha2.generated.TransactionQueryOutput
+import jp.co.soramitsu.iroha2.generated.Trigger
 import jp.co.soramitsu.iroha2.generated.TriggerId
-import jp.co.soramitsu.iroha2.generated.TriggerOfTriggeringFilterBox
-import jp.co.soramitsu.iroha2.generated.Value
-import java.math.BigInteger
 
 /**
  * Extractors are used by [QueryBuilder] to extract data from query results
  */
 interface ResultExtractor<T> {
-    fun extract(result: BatchedResponseOfValue): T
+    fun extract(result: QueryResponse): T
 }
 
 /**
- * @return the query result as it is
- */
-object AsIs : ResultExtractor<BatchedResponseOfValue> {
-    override fun extract(result: BatchedResponseOfValue): BatchedResponseOfValue = result
-}
-
-/**
- * Extract an asset from a query [result]
- */
-object AssetExtractor : ResultExtractor<Asset> {
-    override fun extract(result: BatchedResponseOfValue): Asset {
-        return extractIdentifiable(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, IdentifiableBox.Asset::asset)
-    }
-}
-
-/**
- * Extract an asset definition from a query [result]
- */
-object AssetDefinitionExtractor : ResultExtractor<AssetDefinition> {
-    override fun extract(result: BatchedResponseOfValue): AssetDefinition {
-        return extractIdentifiable(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, IdentifiableBox.AssetDefinition::assetDefinition)
-    }
-}
-
-/**
- * Extract an account from a query [result]
- */
-object AccountExtractor : ResultExtractor<Account> {
-    override fun extract(result: BatchedResponseOfValue): Account {
-        return extractIdentifiable(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, IdentifiableBox.Account::account)
-    }
-}
-
-/**
- * Extract a list of accounts from a query [result]
+ * Extract a list of accounts from a [QueryResponse]
  */
 object AccountsExtractor : ResultExtractor<List<Account>> {
-    override fun extract(result: BatchedResponseOfValue): List<Account> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractIdentifiable(it, IdentifiableBox.Account::account)
-        }
-    }
+    override fun extract(result: QueryResponse): List<Account> =
+        extract<Account>(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 /**
- * Extract a list of assets from a query [result]
+ * Extract an account from a [QueryResponse]
+ */
+object AccountExtractor : ResultExtractor<Account> {
+    override fun extract(result: QueryResponse): Account = AccountsExtractor.extract(result).first()
+}
+
+/**
+ * Extract an account from a [QueryResponse]
+ */
+object AccountOrNullExtractor : ResultExtractor<Account?> {
+    override fun extract(result: QueryResponse): Account? = AccountsExtractor.extract(result).firstOrNull()
+}
+
+/**
+ * Extract a list of assets from a [QueryResponse]
  */
 object AssetsExtractor : ResultExtractor<List<Asset>> {
-    override fun extract(result: BatchedResponseOfValue): List<Asset> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractIdentifiable(it, IdentifiableBox.Asset::asset)
-        }
-    }
+    override fun extract(result: QueryResponse): List<Asset> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 /**
- * Extract a list of asset definitions from a query [result]
+ * Extract an asset from a [QueryResponse]
+ */
+object AssetExtractor : ResultExtractor<Asset> {
+    override fun extract(result: QueryResponse): Asset = AssetsExtractor.extract(result).first()
+}
+
+/**
+ * Extract an asset from a [QueryResponse]
+ */
+object AssetOrNullExtractor : ResultExtractor<Asset?> {
+    override fun extract(result: QueryResponse): Asset? = AssetsExtractor.extract(result).firstOrNull()
+}
+
+/**
+ * Extract a list of asset definitions from a [QueryResponse]
  */
 object AssetDefinitionsExtractor : ResultExtractor<List<AssetDefinition>> {
-    override fun extract(result: BatchedResponseOfValue): List<AssetDefinition> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractIdentifiable(it, IdentifiableBox.AssetDefinition::assetDefinition)
-        }
-    }
+    override fun extract(result: QueryResponse): List<AssetDefinition> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 /**
- * Extract a domain from a query [result]
+ * Extract an asset definition from a [QueryResponse]
  */
-object DomainExtractor : ResultExtractor<Domain> {
-    override fun extract(result: BatchedResponseOfValue): Domain {
-        return extractIdentifiable(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, IdentifiableBox.Domain::domain)
-    }
+object AssetDefinitionExtractor : ResultExtractor<AssetDefinition> {
+    override fun extract(result: QueryResponse): AssetDefinition = AssetDefinitionsExtractor.extract(result).first()
 }
 
 /**
- * Extract a list of domains from a query [result]
+ * Extract an asset definition from a [QueryResponse]
+ */
+object AssetDefinitionOrNullExtractor : ResultExtractor<AssetDefinition?> {
+    override fun extract(result: QueryResponse): AssetDefinition? = AssetDefinitionsExtractor.extract(result).firstOrNull()
+}
+
+/**
+ * Extract a list of domains from a [QueryResponse]
  */
 object DomainsExtractor : ResultExtractor<List<Domain>> {
-    override fun extract(result: BatchedResponseOfValue): List<Domain> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractIdentifiable(it, IdentifiableBox.Domain::domain)
-        }
-    }
-}
-
-/**
- * Extract a lost of peers from a query [result]
- */
-object PeersExtractor : ResultExtractor<List<Peer>> {
-    override fun extract(result: BatchedResponseOfValue): List<Peer> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractIdentifiable(it, IdentifiableBox.Peer::peer)
-        }
-    }
-}
-
-/**
- * Extract a trigger from a query [result]
- */
-object TriggerBoxExtractor : ResultExtractor<TriggerOfTriggeringFilterBox> {
-    override fun extract(result: BatchedResponseOfValue): TriggerOfTriggeringFilterBox {
-        return extractIdentifiable(
-            result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch,
-            IdentifiableBox.Trigger::triggerOfTriggeringFilterBox,
+    override fun extract(result: QueryResponse): List<Domain> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
         )
-    }
 }
 
 /**
- * Extract a list of triggers from a query [result]
+ * Extract a domain from a [QueryResponse]
  */
-object TriggerBoxesExtractor : ResultExtractor<List<TriggerOfTriggeringFilterBox>> {
-    override fun extract(result: BatchedResponseOfValue): List<TriggerOfTriggeringFilterBox> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractIdentifiable(it, IdentifiableBox.Trigger::triggerOfTriggeringFilterBox)
-        }
-    }
+object DomainExtractor : ResultExtractor<Domain> {
+    override fun extract(result: QueryResponse): Domain = DomainsExtractor.extract(result).first()
 }
 
 /**
- * Extract a list of trigger IDs from a query [result]
+ * Extract a domain from a [QueryResponse]
+ */
+object DomainOrNullExtractor : ResultExtractor<Domain?> {
+    override fun extract(result: QueryResponse): Domain? = DomainsExtractor.extract(result).firstOrNull()
+}
+
+/**
+ * Extract a lost of peers from a [QueryResponse]
+ */
+object PeersExtractor : ResultExtractor<List<PeerId>> {
+    override fun extract(result: QueryResponse): List<PeerId> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
+}
+
+/**
+ * Extract a trigger from a [QueryResponse]
+ */
+object TriggerExtractor : ResultExtractor<Trigger> {
+    override fun extract(result: QueryResponse): Trigger = TriggersExtractor.extract(result).first()
+}
+
+/**
+ * Extract a trigger from a [QueryResponse]
+ */
+object TriggerOrNullExtractor : ResultExtractor<Trigger?> {
+    override fun extract(result: QueryResponse): Trigger? = TriggersExtractor.extract(result).firstOrNull()
+}
+
+/**
+ * Extract a list of triggers from a [QueryResponse]
+ */
+object TriggersExtractor : ResultExtractor<List<Trigger>> {
+    override fun extract(result: QueryResponse): List<Trigger> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
+}
+
+/**
+ * Extract a list of trigger IDs from a [QueryResponse]
  */
 object TriggerIdsExtractor : ResultExtractor<List<TriggerId>> {
-    override fun extract(result: BatchedResponseOfValue): List<TriggerId> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractValue(it, Value.Id::idBox).cast<IdBox.TriggerId>().triggerId
-        }
-    }
+    override fun extract(result: QueryResponse): List<TriggerId> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 /**
- * Extract a list of permission tokens from a query [result]
+ * Extract a list of permission tokens from a [QueryResponse]
  */
-object PermissionTokensExtractor : ResultExtractor<List<PermissionToken>> {
-    override fun extract(result: BatchedResponseOfValue): List<PermissionToken> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractValue(it, Value.PermissionToken::permissionToken)
-        }
-    }
+object PermissionTokensExtractor : ResultExtractor<List<Permission>> {
+    override fun extract(result: QueryResponse): List<Permission> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 /**
- * Extract a permission token schema from a query [result]
+ * Extract a list of commited transactions from a [QueryResponse]
  */
-object PermissionTokenSchemaExtractor : ResultExtractor<PermissionTokenSchema> {
-    override fun extract(result: BatchedResponseOfValue): PermissionTokenSchema {
-        return extractValue(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, Value.PermissionTokenSchema::permissionTokenSchema)
-    }
-}
-
-/**
-* Extract a list of transaction values from a query [result]
-*/
-object TransactionValuesExtractor : ResultExtractor<List<TransactionQueryOutput>> {
-    override fun extract(result: BatchedResponseOfValue): List<TransactionQueryOutput> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractValue(it, Value.TransactionQueryOutput::transactionQueryOutput)
-        }
-    }
-}
-
-/**
-* Extract a transaction value from a query [result]
-*/
-object TransactionValueExtractor : ResultExtractor<TransactionQueryOutput> {
-    override fun extract(result: BatchedResponseOfValue): TransactionQueryOutput {
-        return extractValue(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, Value.TransactionQueryOutput::transactionQueryOutput)
-    }
+object TransactionsExtractor : ResultExtractor<List<CommittedTransaction>> {
+    override fun extract(result: QueryResponse): List<CommittedTransaction> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 object BlocksValueExtractor : ResultExtractor<List<SignedBlock>> {
-    override fun extract(result: BatchedResponseOfValue): List<SignedBlock> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractValue(it, Value.Block::signedBlock)
-        }
-    }
+    override fun extract(result: QueryResponse): List<SignedBlock> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 object BlockHeadersExtractor : ResultExtractor<List<BlockHeader>> {
-    override fun extract(result: BatchedResponseOfValue): List<BlockHeader> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractValue(it, Value.BlockHeader::blockHeader)
-        }
-    }
-}
-
-object BlockHeaderExtractor : ResultExtractor<BlockHeader> {
-    override fun extract(result: BatchedResponseOfValue): BlockHeader {
-        return extractValue(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, Value.BlockHeader::blockHeader)
-    }
+    override fun extract(result: QueryResponse): List<BlockHeader> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 /**
- * Extract `Value.U32` from a query [result]
- */
-object U32Extractor : ResultExtractor<Long> {
-    override fun extract(result: BatchedResponseOfValue): Long {
-        return extractValue(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) { v: Value ->
-            v.cast<Value.Numeric>().numericValue.cast<NumericValue.U32>().u32
-        }
-    }
-}
-
-/**
- * Extract `Value.U64` from a query [result]
- */
-object U64Extractor : ResultExtractor<BigInteger> {
-    override fun extract(result: BatchedResponseOfValue): BigInteger {
-        return extractValue(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) { v: Value ->
-            v.cast<Value.Numeric>().numericValue.cast<NumericValue.U64>().u64
-        }
-    }
-}
-
-/**
- * Extract `Value.U128` from a query [result]
- */
-object U128Extractor : ResultExtractor<BigInteger> {
-    override fun extract(result: BatchedResponseOfValue): BigInteger {
-        return extractValue(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) { v: Value ->
-            v.cast<Value.Numeric>().numericValue.cast<NumericValue.U128>().u128
-        }
-    }
-}
-
-/**
- * Extract `Value` from a query [result]
- */
-object ValueExtractor : ResultExtractor<Value> {
-    override fun extract(result: BatchedResponseOfValue): Value {
-        return result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch
-    }
-}
-
-/**
- * Extract a list of roles from a query [result]
+ * Extract a list of roles from a [QueryResponse]
  */
 object RolesExtractor : ResultExtractor<List<Role>> {
-    override fun extract(result: BatchedResponseOfValue): List<Role> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractIdentifiable(it, IdentifiableBox.Role::role)
-        }
-    }
+    override fun extract(result: QueryResponse): List<Role> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
+        )
 }
 
 /**
- * Extract a role from a query [result]
- */
-object RoleExtractor : ResultExtractor<Role> {
-    override fun extract(result: BatchedResponseOfValue): Role {
-        return extractIdentifiable(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch, IdentifiableBox.Role::role)
-    }
-}
-
-/**
- * Extract a list of role IDs from a query [result]
+ * Extract a list of role IDs from a [QueryResponse]
  */
 object RoleIdsExtractor : ResultExtractor<List<RoleId>> {
-    override fun extract(result: BatchedResponseOfValue): List<RoleId> {
-        return extractVec(result.cast<BatchedResponseOfValue.V1>().batchedResponseV1OfValue.batch) {
-            extractValue(it, Value.Id::idBox).cast<IdBox.RoleId>().roleId
-        }
-    }
-}
-
-/**
- * Extract one of the [IdentifiableBox] objects from value
- *
- * @param downstream Type to extract
- */
-inline fun <reified I : Value, R> extractIdentifiable(value: Value, downstream: (I) -> R): R {
-    return when (value) {
-        is Value.Identifiable -> when (val box = value.identifiableBox) {
-            is I -> downstream(box)
-            else -> throw QueryPayloadExtractionException(
-                "Expected `${I::class.qualifiedName}`, but got `${box::class.qualifiedName}`",
-            )
-        }
-
-        else -> throw QueryPayloadExtractionException(
-            "Expected `${Value.Identifiable::class.qualifiedName}`, but got `${value::class.qualifiedName}`",
+    override fun extract(result: QueryResponse): List<RoleId> =
+        extract(
+            result
+                .cast<QueryResponse.Iterable>()
+                .queryOutput.batch.tuple
+                .takeIf { it.size == 1 }!!
+                .first(),
         )
-    }
 }
 
 /**
  * Extract collection from `Value.Vec`
- *
- * @param downstream Type to extract
  */
-inline fun <reified R> extractVec(value: Value, downstream: (Value) -> R): List<R> {
+inline fun <reified R> extract(value: QueryOutputBatchBox): List<R> =
     when (value) {
-        is Value.Vec -> {
-            return value.vec.map { downstream(it) }
-        }
+        is QueryOutputBatchBox.Asset -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.AssetDefinition -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.Account -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.Domain -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.Peer -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.Permission -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.Block -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.BlockHeader -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.Trigger -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.Role -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.RoleId -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.TriggerId -> value.vec.cast<List<R>>()
+        is QueryOutputBatchBox.CommittedTransaction -> value.vec.cast<List<R>>()
 
         else -> throw QueryPayloadExtractionException(
-            "Expected `${Value.Vec::class.qualifiedName}`, but got `${value::class.qualifiedName}`",
+            "Unexpected type `${value::class.qualifiedName}`",
         )
     }
-}
-
-/**
- * Extract value
- *
- * @param downstream Type to extract
- */
-inline fun <reified V : Value, R> extractValue(value: Value, downstream: (V) -> R): R {
-    return when (value) {
-        is V -> downstream(value)
-        else -> throw QueryPayloadExtractionException(
-            "Expected `${V::class.qualifiedName}`, but got `${value::class.qualifiedName}`",
-        )
-    }
-}

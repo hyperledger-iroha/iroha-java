@@ -16,29 +16,34 @@ import kotlin.Unit
  * Generated from 'MetadataChangedOfAccountId' regular structure
  */
 public data class MetadataChangedOfAccountId(
-    public val targetId: AccountId,
+    public val target: AccountId,
     public val key: Name,
-    public val `value`: Value,
+    public val `value`: Json,
 ) {
     public companion object :
         ScaleReader<MetadataChangedOfAccountId>,
         ScaleWriter<MetadataChangedOfAccountId> {
-        override fun read(reader: ScaleCodecReader): MetadataChangedOfAccountId = try {
-            MetadataChangedOfAccountId(
-                AccountId.read(reader),
-                Name.read(reader),
-                Value.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): MetadataChangedOfAccountId =
+            try {
+                MetadataChangedOfAccountId(
+                    AccountId.read(reader),
+                    Name.read(reader),
+                    Json.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: MetadataChangedOfAccountId): Unit = try {
-            AccountId.write(writer, instance.targetId)
-            Name.write(writer, instance.key)
-            Value.write(writer, instance.`value`)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: MetadataChangedOfAccountId,
+        ): Unit =
+            try {
+                AccountId.write(writer, instance.target)
+                Name.write(writer, instance.key)
+                Json.write(writer, instance.`value`)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

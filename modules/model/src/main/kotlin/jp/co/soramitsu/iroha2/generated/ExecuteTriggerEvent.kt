@@ -18,22 +18,30 @@ import kotlin.Unit
 public data class ExecuteTriggerEvent(
     public val triggerId: TriggerId,
     public val authority: AccountId,
+    public val args: Json,
 ) {
     public companion object : ScaleReader<ExecuteTriggerEvent>, ScaleWriter<ExecuteTriggerEvent> {
-        override fun read(reader: ScaleCodecReader): ExecuteTriggerEvent = try {
-            ExecuteTriggerEvent(
-                TriggerId.read(reader),
-                AccountId.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): ExecuteTriggerEvent =
+            try {
+                ExecuteTriggerEvent(
+                    TriggerId.read(reader),
+                    AccountId.read(reader),
+                    Json.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: ExecuteTriggerEvent): Unit = try {
-            TriggerId.write(writer, instance.triggerId)
-            AccountId.write(writer, instance.authority)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: ExecuteTriggerEvent,
+        ): Unit =
+            try {
+                TriggerId.write(writer, instance.triggerId)
+                AccountId.write(writer, instance.authority)
+                Json.write(writer, instance.args)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }

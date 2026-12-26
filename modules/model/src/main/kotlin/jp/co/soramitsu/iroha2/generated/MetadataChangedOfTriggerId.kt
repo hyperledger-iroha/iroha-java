@@ -16,29 +16,34 @@ import kotlin.Unit
  * Generated from 'MetadataChangedOfTriggerId' regular structure
  */
 public data class MetadataChangedOfTriggerId(
-    public val targetId: TriggerId,
+    public val target: TriggerId,
     public val key: Name,
-    public val `value`: Value,
+    public val `value`: Json,
 ) {
     public companion object :
         ScaleReader<MetadataChangedOfTriggerId>,
         ScaleWriter<MetadataChangedOfTriggerId> {
-        override fun read(reader: ScaleCodecReader): MetadataChangedOfTriggerId = try {
-            MetadataChangedOfTriggerId(
-                TriggerId.read(reader),
-                Name.read(reader),
-                Value.read(reader),
-            )
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun read(reader: ScaleCodecReader): MetadataChangedOfTriggerId =
+            try {
+                MetadataChangedOfTriggerId(
+                    TriggerId.read(reader),
+                    Name.read(reader),
+                    Json.read(reader),
+                )
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
 
-        override fun write(writer: ScaleCodecWriter, instance: MetadataChangedOfTriggerId): Unit = try {
-            TriggerId.write(writer, instance.targetId)
-            Name.write(writer, instance.key)
-            Value.write(writer, instance.`value`)
-        } catch (ex: Exception) {
-            throw wrapException(ex)
-        }
+        override fun write(
+            writer: ScaleCodecWriter,
+            instance: MetadataChangedOfTriggerId,
+        ): Unit =
+            try {
+                TriggerId.write(writer, instance.target)
+                Name.write(writer, instance.key)
+                Json.write(writer, instance.`value`)
+            } catch (ex: Exception) {
+                throw wrapException(ex)
+            }
     }
 }
