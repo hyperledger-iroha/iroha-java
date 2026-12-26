@@ -12,7 +12,7 @@ import jp.co.soramitsu.iroha2.generated.AccountId
 import jp.co.soramitsu.iroha2.generated.Peer
 import java.net.URL
 import java.security.KeyPair
-import java.util.*
+import java.util.UUID
 
 /**
  * Enhancement of [Iroha2Client] for monitoring peers and configuration support
