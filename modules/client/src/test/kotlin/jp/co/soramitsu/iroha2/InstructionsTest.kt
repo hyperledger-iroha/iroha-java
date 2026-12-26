@@ -85,6 +85,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+/** Named regions in these tests supply examples for the Java SDK documentation. */
 @Owner("akostyuchenko")
 @Sdk("Java/Kotlin")
 class InstructionsTest : IrohaTest<Iroha2Client>() {
@@ -130,9 +131,6 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
                 .also { result -> assertEquals(result.id, domainId) }
         }
 
-    /**
-     * Using for docs generation
-     */
     // #region java_register_domain
     @Test
     @WithIroha([AliceHasPermissionToRegisterDomain::class])
@@ -154,9 +152,6 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
         }
     // #endregion java_register_domain
 
-    /**
-     * Using for docs generation
-     */
     // #region java_register_account
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -317,9 +312,6 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
             assertEquals(cityValue, accountMetadata.sortedMapOfName[cityKey]!!.readValue())
         }
 
-    /**
-     * Using for docs generation
-     */
     // #region java_register_asset
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -493,9 +485,6 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
                 ).also { permissions -> assertTrue { permissions.isEmpty() } }
         }
 
-    /**
-     * Using for docs generation
-     */
     // #region java_mint_asset
     @Test
     @WithIroha([DefaultGenesis::class])
