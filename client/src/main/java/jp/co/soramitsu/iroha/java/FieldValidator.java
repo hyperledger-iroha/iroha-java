@@ -16,16 +16,21 @@ import lombok.val;
 public class FieldValidator {
   private final int maxDescriptionLength;
 
-  static final class Config {
-    int maxDescriptionLength;
-    Config(int maxDescriptionLength) {
-        this.maxDescriptionLength = maxDescriptionLength;
+  /** Immutable description limit for a validator or transaction builder. */
+  public static final class Config {
+    private final int maxDescriptionLength;
+
+    public Config(int maxDescriptionLength) {
+      if (maxDescriptionLength < 0) {
+        throw new IllegalArgumentException("maxDescriptionLength must be non-negative");
+      }
+      this.maxDescriptionLength = maxDescriptionLength;
     }
   }
 
   public static final Config defaultConfig = new Config(64);
 
-  FieldValidator(Config config){
+  public FieldValidator(Config config) {
     this.maxDescriptionLength = config.maxDescriptionLength;
   }
 

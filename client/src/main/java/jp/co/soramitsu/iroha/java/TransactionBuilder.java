@@ -97,6 +97,7 @@ public class TransactionBuilder {
     signatureBuilder = Ed25519Sha3SignatureBuilder.getInstance();
     tx = transaction;
     this.config = config;
+    this.validator = new FieldValidator(config);
   }
 
   public TransactionBuilder disableValidation() {
