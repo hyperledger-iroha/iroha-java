@@ -11,7 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      IROHA_IMAGE_TAG: "2.0.0-pre-rc.22.2" # Place "dev" to run on the last iroha
+      IROHA_IMAGE_TAG: "2.0.0-rc.1.0" # Match docker-compose/docker-compose.yaml and the RC.1 genesis format
     steps:
       - uses: actions/checkout@v4
         with:
