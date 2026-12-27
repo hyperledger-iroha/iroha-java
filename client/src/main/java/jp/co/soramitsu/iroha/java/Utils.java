@@ -180,6 +180,11 @@ public class Utils {
    * Create Ordered Batch of transactions created by single user from iterable
    */
   public static Iterable<TransactionOuterClass.Transaction> createTxOrderedBatch(
+      Iterable<TransactionOuterClass.Transaction> list, KeyPair keyPair) {
+    return createTxOrderedBatch(list, keyPair, FieldValidator.defaultConfig);
+  }
+
+  public static Iterable<TransactionOuterClass.Transaction> createTxOrderedBatch(
           Iterable<TransactionOuterClass.Transaction> list, KeyPair keyPair, FieldValidator.Config config) {
     return createBatch(list, BatchType.ORDERED, keyPair, config);
   }
@@ -187,6 +192,10 @@ public class Utils {
   /**
    * Create unsigned Ordered Batch of any transactions from iterable
    */
+  public static Iterable<Transaction> createTxUnsignedOrderedBatch(Iterable<Transaction> list) {
+    return createTxUnsignedOrderedBatch(list, FieldValidator.defaultConfig);
+  }
+
   public static Iterable<Transaction> createTxUnsignedOrderedBatch(Iterable<Transaction> list, FieldValidator.Config config) {
     return createBatch(list, BatchType.ORDERED, config);
   }
@@ -195,6 +204,11 @@ public class Utils {
    * Create Atomic Batch of transactions created by single user from iterable
    */
   public static Iterable<TransactionOuterClass.Transaction> createTxAtomicBatch(
+      Iterable<TransactionOuterClass.Transaction> list, KeyPair keyPair) {
+    return createTxAtomicBatch(list, keyPair, FieldValidator.defaultConfig);
+  }
+
+  public static Iterable<TransactionOuterClass.Transaction> createTxAtomicBatch(
           Iterable<TransactionOuterClass.Transaction> list, KeyPair keyPair, FieldValidator.Config config) {
     return createBatch(list, BatchType.ATOMIC, keyPair, config);
   }
@@ -202,6 +216,10 @@ public class Utils {
   /**
    * Create unsigned Atomic Batch of any signed transactions from iterable
    */
+  public static Iterable<Transaction> createTxUnsignedAtomicBatch(Iterable<Transaction> list) {
+    return createTxUnsignedAtomicBatch(list, FieldValidator.defaultConfig);
+  }
+
   public static Iterable<Transaction> createTxUnsignedAtomicBatch(Iterable<Transaction> list, FieldValidator.Config config) {
     return createBatch(list, BatchType.ATOMIC, config);
   }

@@ -88,6 +88,10 @@ public class Transaction
     return Utils.toHex(getReducedHash());
   }
 
+  public TransactionBuilder makeMutable() {
+    return makeMutable(FieldValidator.defaultConfig);
+  }
+
   public TransactionBuilder makeMutable(FieldValidator.Config config) {
     tx.clearSignatures();
     return new TransactionBuilder(this, config);
@@ -102,32 +106,64 @@ public class Transaction
     return new Transaction(proto);
   }
 
+  public static TransactionBuilder builder(String accountId, Long date) {
+    return builder(accountId, date, FieldValidator.defaultConfig);
+  }
+
   public static TransactionBuilder builder(String accountId, Long date, FieldValidator.Config config) {
     return new TransactionBuilder(accountId, date, config);
+  }
+
+  public static TransactionBuilder builder(String accountId, Date date) {
+    return builder(accountId, date, FieldValidator.defaultConfig);
   }
 
   public static TransactionBuilder builder(String accountId, Date date, FieldValidator.Config config) {
     return new TransactionBuilder(accountId, date, config);
   }
 
+  public static TransactionBuilder builder(String accountId, Instant time) {
+    return builder(accountId, time, FieldValidator.defaultConfig);
+  }
+
   public static TransactionBuilder builder(String accountId, Instant time, FieldValidator.Config config) {
     return new TransactionBuilder(accountId, time, config);
+  }
+
+  public static TransactionBuilder builder(String accountId) {
+    return builder(accountId, FieldValidator.defaultConfig);
   }
 
   public static TransactionBuilder builder(String accountId, FieldValidator.Config config) {
     return builder(accountId, System.currentTimeMillis(), config);
   }
 
+  public static TransactionBuilder builder(String accountId, Long date, SignatureBuilder signatureBuilder) {
+    return builder(accountId, date, signatureBuilder, FieldValidator.defaultConfig);
+  }
+
   public static TransactionBuilder builder(String accountId, Long date, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
     return new TransactionBuilder(accountId, date, signatureBuilder, config);
+  }
+
+  public static TransactionBuilder builder(String accountId, Date date, SignatureBuilder signatureBuilder) {
+    return builder(accountId, date, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public static TransactionBuilder builder(String accountId, Date date, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
     return new TransactionBuilder(accountId, date, signatureBuilder, config);
   }
 
+  public static TransactionBuilder builder(String accountId, Instant time, SignatureBuilder signatureBuilder) {
+    return builder(accountId, time, signatureBuilder, FieldValidator.defaultConfig);
+  }
+
   public static TransactionBuilder builder(String accountId, Instant time, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
     return new TransactionBuilder(accountId, time, signatureBuilder, config);
+  }
+
+  public static TransactionBuilder builder(String accountId, SignatureBuilder signatureBuilder) {
+    return builder(accountId, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public static TransactionBuilder builder(String accountId, SignatureBuilder signatureBuilder, FieldValidator.Config config) {

@@ -30,6 +30,11 @@ public class FieldValidator {
 
   public static final Config defaultConfig = new Config(64);
 
+  /** Use the standard 64-character transfer description limit. */
+  public FieldValidator() {
+    this(defaultConfig);
+  }
+
   public FieldValidator(Config config) {
     this.maxDescriptionLength = config.maxDescriptionLength;
   }
@@ -173,7 +178,7 @@ public class FieldValidator {
     }
   }
 
-  public void checkPublicKey(byte[] peerKey) {
+  public void checkPublicKey(@NonNull byte[] peerKey) {
     if (peerKey.length != 32 && peerKey.length != 35) {
       throw new ValidationException(PUBKEY, "Public key must be 32 or 35 bytes length, got '%d'",
           peerKey.length);

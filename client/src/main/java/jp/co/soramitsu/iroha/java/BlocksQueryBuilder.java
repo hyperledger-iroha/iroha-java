@@ -25,12 +25,24 @@ public class BlocksQueryBuilder {
     setCounter(counter);
   }
 
+  public BlocksQueryBuilder(String accountId, Instant time, long counter) {
+    this(accountId, time, counter, FieldValidator.defaultConfig);
+  }
+
   public BlocksQueryBuilder(String accountId, Instant time, long counter, FieldValidator.Config config) {
     this(accountId, time.toEpochMilli(), counter, config);
   }
 
+  public BlocksQueryBuilder(String accountId, Date time, long counter) {
+    this(accountId, time, counter, FieldValidator.defaultConfig);
+  }
+
   public BlocksQueryBuilder(String accountId, Date time, long counter, FieldValidator.Config config) {
     this(accountId, time.getTime(), counter, config);
+  }
+
+  public BlocksQueryBuilder(String accountId, Long time, long counter) {
+    this(accountId, time, counter, FieldValidator.defaultConfig);
   }
 
   public BlocksQueryBuilder(String accountId, Long time, long counter, FieldValidator.Config config) {

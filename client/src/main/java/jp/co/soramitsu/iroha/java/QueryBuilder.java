@@ -90,24 +90,48 @@ public class QueryBuilder {
     enableValidation();
   }
 
+  public QueryBuilder(String accountId, Instant time, long counter) {
+    this(accountId, time, counter, FieldValidator.defaultConfig);
+  }
+
   public QueryBuilder(String accountId, Instant time, long counter, FieldValidator.Config config) {
     this(accountId, time.toEpochMilli(), counter, Ed25519Sha3SignatureBuilder.getInstance(), config);
+  }
+
+  public QueryBuilder(String accountId, Date time, long counter) {
+    this(accountId, time, counter, FieldValidator.defaultConfig);
   }
 
   public QueryBuilder(String accountId, Date time, long counter, FieldValidator.Config config) {
     this(accountId, time.getTime(), counter, Ed25519Sha3SignatureBuilder.getInstance(), config);
   }
 
+  public QueryBuilder(String accountId, Long time, long counter) {
+    this(accountId, time, counter, FieldValidator.defaultConfig);
+  }
+
   public QueryBuilder(String accountId, Long time, long counter, FieldValidator.Config config) {
     this(accountId, time, counter, Ed25519Sha3SignatureBuilder.getInstance(), config);
+  }
+
+  public QueryBuilder(String accountId, Instant time, long counter, SignatureBuilder signatureBuilder) {
+    this(accountId, time, counter, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public QueryBuilder(String accountId, Instant time, long counter, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
     this(accountId, time.toEpochMilli(), counter, signatureBuilder, config);
   }
 
+  public QueryBuilder(String accountId, Date time, long counter, SignatureBuilder signatureBuilder) {
+    this(accountId, time, counter, signatureBuilder, FieldValidator.defaultConfig);
+  }
+
   public QueryBuilder(String accountId, Date time, long counter, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
     this(accountId, time.getTime(), counter, signatureBuilder, config);
+  }
+
+  public QueryBuilder(String accountId, Long time, long counter, SignatureBuilder signatureBuilder) {
+    this(accountId, time, counter, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public QueryBuilder(String accountId, Long time, long counter, SignatureBuilder signatureBuilder, FieldValidator.Config config) {

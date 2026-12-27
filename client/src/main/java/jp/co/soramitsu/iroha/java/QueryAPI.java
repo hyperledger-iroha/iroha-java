@@ -40,8 +40,16 @@ public class QueryAPI {
   // default signature builder
   private SignatureBuilder signatureBuilder;
 
+  public QueryAPI(IrohaAPI api, String accountId, KeyPair keyPair) {
+    this(api, accountId, keyPair, FieldValidator.defaultConfig);
+  }
+
   public QueryAPI(IrohaAPI api, String accountId, KeyPair keyPair, FieldValidator.Config config) {
     this(api, accountId, keyPair, Ed25519Sha3SignatureBuilder.getInstance(), config);
+  }
+
+  public QueryAPI(IrohaAPI api, String accountId, KeyPair keyPair, SignatureBuilder signatureBuilder) {
+    this(api, accountId, keyPair, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public QueryAPI(IrohaAPI api, String accountId, KeyPair keyPair, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
@@ -52,8 +60,16 @@ public class QueryAPI {
     this.config = config;
   }
 
+  public QueryAPI(IrohaAPI api, Account account) {
+    this(api, account, FieldValidator.defaultConfig);
+  }
+
   public QueryAPI(IrohaAPI api, Account account, FieldValidator.Config config) {
     this(api, account.getId(), account.getKeyPair(), Ed25519Sha3SignatureBuilder.getInstance(), config);
+  }
+
+  public QueryAPI(IrohaAPI api, Account account, SignatureBuilder signatureBuilder) {
+    this(api, account, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public QueryAPI(IrohaAPI api, Account account, SignatureBuilder signatureBuilder, FieldValidator.Config config) {

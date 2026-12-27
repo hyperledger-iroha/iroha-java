@@ -67,24 +67,48 @@ public class TransactionBuilder {
    * Both fields are required, therefore we can not create builder without them. However, in genesis
    * block they can be null.
    */
+  public TransactionBuilder(String accountId, Instant time) {
+    this(accountId, time, FieldValidator.defaultConfig);
+  }
+
   public TransactionBuilder(String accountId, Instant time, FieldValidator.Config config) {
     this(accountId, time.toEpochMilli(), Ed25519Sha3SignatureBuilder.getInstance(), config);
+  }
+
+  public TransactionBuilder(String accountId, Date time) {
+    this(accountId, time, FieldValidator.defaultConfig);
   }
 
   public TransactionBuilder(String accountId, Date time, FieldValidator.Config config) {
     this(accountId, time.getTime(), Ed25519Sha3SignatureBuilder.getInstance(), config);
   }
 
+  public TransactionBuilder(String accountId, Long time) {
+    this(accountId, time, FieldValidator.defaultConfig);
+  }
+
   public TransactionBuilder(String accountId, Long time, FieldValidator.Config config) {
     this(accountId, time, Ed25519Sha3SignatureBuilder.getInstance(), config);
+  }
+
+  public TransactionBuilder(String accountId, Instant time, SignatureBuilder signatureBuilder) {
+    this(accountId, time, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public TransactionBuilder(String accountId, Instant time, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
     this(accountId, time.toEpochMilli(), signatureBuilder, config);
   }
 
+  public TransactionBuilder(String accountId, Date time, SignatureBuilder signatureBuilder) {
+    this(accountId, time, signatureBuilder, FieldValidator.defaultConfig);
+  }
+
   public TransactionBuilder(String accountId, Date time, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
     this(accountId, time.getTime(), signatureBuilder, config);
+  }
+
+  public TransactionBuilder(String accountId, Long time, SignatureBuilder signatureBuilder) {
+    this(accountId, time, signatureBuilder, FieldValidator.defaultConfig);
   }
 
   public TransactionBuilder(String accountId, Long time, SignatureBuilder signatureBuilder, FieldValidator.Config config) {
@@ -93,6 +117,10 @@ public class TransactionBuilder {
   }
 
   /* default */
+  TransactionBuilder(Transaction transaction) {
+    this(transaction, FieldValidator.defaultConfig);
+  }
+
   TransactionBuilder(Transaction transaction, FieldValidator.Config config) {
     signatureBuilder = Ed25519Sha3SignatureBuilder.getInstance();
     tx = transaction;
