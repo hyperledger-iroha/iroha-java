@@ -23,10 +23,19 @@ interface ResultExtractor<T> {
     fun extract(result: QueryResponse): T
 }
 
+/** Only collection extractors combine pages. Single-value and custom extractors keep their own semantics. */
+internal interface PagedResultExtractor<R> : ResultExtractor<R> {
+    fun combine(pages: List<R>): R
+}
+
+internal interface ListResultExtractor<T> : PagedResultExtractor<List<T>> {
+    override fun combine(pages: List<List<T>>): List<T> = pages.flatten()
+}
+
 /**
  * Extract a list of accounts from a [QueryResponse]
  */
-object AccountsExtractor : ResultExtractor<List<Account>> {
+object AccountsExtractor : ListResultExtractor<Account> {
     override fun extract(result: QueryResponse): List<Account> =
         extract<Account>(
             result
@@ -54,7 +63,7 @@ object AccountOrNullExtractor : ResultExtractor<Account?> {
 /**
  * Extract a list of assets from a [QueryResponse]
  */
-object AssetsExtractor : ResultExtractor<List<Asset>> {
+object AssetsExtractor : ListResultExtractor<Asset> {
     override fun extract(result: QueryResponse): List<Asset> =
         extract(
             result
@@ -82,7 +91,7 @@ object AssetOrNullExtractor : ResultExtractor<Asset?> {
 /**
  * Extract a list of asset definitions from a [QueryResponse]
  */
-object AssetDefinitionsExtractor : ResultExtractor<List<AssetDefinition>> {
+object AssetDefinitionsExtractor : ListResultExtractor<AssetDefinition> {
     override fun extract(result: QueryResponse): List<AssetDefinition> =
         extract(
             result
@@ -110,7 +119,7 @@ object AssetDefinitionOrNullExtractor : ResultExtractor<AssetDefinition?> {
 /**
  * Extract a list of domains from a [QueryResponse]
  */
-object DomainsExtractor : ResultExtractor<List<Domain>> {
+object DomainsExtractor : ListResultExtractor<Domain> {
     override fun extract(result: QueryResponse): List<Domain> =
         extract(
             result
@@ -138,7 +147,7 @@ object DomainOrNullExtractor : ResultExtractor<Domain?> {
 /**
  * Extract a lost of peers from a [QueryResponse]
  */
-object PeersExtractor : ResultExtractor<List<PeerId>> {
+object PeersExtractor : ListResultExtractor<PeerId> {
     override fun extract(result: QueryResponse): List<PeerId> =
         extract(
             result
@@ -166,7 +175,7 @@ object TriggerOrNullExtractor : ResultExtractor<Trigger?> {
 /**
  * Extract a list of triggers from a [QueryResponse]
  */
-object TriggersExtractor : ResultExtractor<List<Trigger>> {
+object TriggersExtractor : ListResultExtractor<Trigger> {
     override fun extract(result: QueryResponse): List<Trigger> =
         extract(
             result
@@ -180,7 +189,7 @@ object TriggersExtractor : ResultExtractor<List<Trigger>> {
 /**
  * Extract a list of trigger IDs from a [QueryResponse]
  */
-object TriggerIdsExtractor : ResultExtractor<List<TriggerId>> {
+object TriggerIdsExtractor : ListResultExtractor<TriggerId> {
     override fun extract(result: QueryResponse): List<TriggerId> =
         extract(
             result
@@ -194,7 +203,7 @@ object TriggerIdsExtractor : ResultExtractor<List<TriggerId>> {
 /**
  * Extract a list of permission tokens from a [QueryResponse]
  */
-object PermissionTokensExtractor : ResultExtractor<List<Permission>> {
+object PermissionTokensExtractor : ListResultExtractor<Permission> {
     override fun extract(result: QueryResponse): List<Permission> =
         extract(
             result
@@ -208,7 +217,7 @@ object PermissionTokensExtractor : ResultExtractor<List<Permission>> {
 /**
  * Extract a list of commited transactions from a [QueryResponse]
  */
-object TransactionsExtractor : ResultExtractor<List<CommittedTransaction>> {
+object TransactionsExtractor : ListResultExtractor<CommittedTransaction> {
     override fun extract(result: QueryResponse): List<CommittedTransaction> =
         extract(
             result
@@ -219,7 +228,7 @@ object TransactionsExtractor : ResultExtractor<List<CommittedTransaction>> {
         )
 }
 
-object BlocksValueExtractor : ResultExtractor<List<SignedBlock>> {
+object BlocksValueExtractor : ListResultExtractor<SignedBlock> {
     override fun extract(result: QueryResponse): List<SignedBlock> =
         extract(
             result
@@ -230,7 +239,7 @@ object BlocksValueExtractor : ResultExtractor<List<SignedBlock>> {
         )
 }
 
-object BlockHeadersExtractor : ResultExtractor<List<BlockHeader>> {
+object BlockHeadersExtractor : ListResultExtractor<BlockHeader> {
     override fun extract(result: QueryResponse): List<BlockHeader> =
         extract(
             result
@@ -244,7 +253,7 @@ object BlockHeadersExtractor : ResultExtractor<List<BlockHeader>> {
 /**
  * Extract a list of roles from a [QueryResponse]
  */
-object RolesExtractor : ResultExtractor<List<Role>> {
+object RolesExtractor : ListResultExtractor<Role> {
     override fun extract(result: QueryResponse): List<Role> =
         extract(
             result
@@ -258,7 +267,7 @@ object RolesExtractor : ResultExtractor<List<Role>> {
 /**
  * Extract a list of role IDs from a [QueryResponse]
  */
-object RoleIdsExtractor : ResultExtractor<List<RoleId>> {
+object RoleIdsExtractor : ListResultExtractor<RoleId> {
     override fun extract(result: QueryResponse): List<RoleId> =
         extract(
             result

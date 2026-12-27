@@ -53,6 +53,7 @@ import jp.co.soramitsu.iroha2.generated.DomainIdPredicateAtom
 import jp.co.soramitsu.iroha2.generated.DomainIdProjectionOfPredicateMarker
 import jp.co.soramitsu.iroha2.generated.DomainProjectionOfPredicateMarker
 import jp.co.soramitsu.iroha2.generated.FetchSize
+import jp.co.soramitsu.iroha2.generated.ForwardCursor
 import jp.co.soramitsu.iroha2.generated.Name
 import jp.co.soramitsu.iroha2.generated.NonZeroOfu64
 import jp.co.soramitsu.iroha2.generated.Pagination
@@ -105,6 +106,7 @@ class QueryBuilder<R>(
             this.fetchSize = FetchSize(NonZeroOfu64(value))
         }
 
+    /** Keep the signer for cursor requests so every page uses this same authority. */
     fun signAs(
         accountId: AccountId,
         keyPair: KeyPair,
@@ -120,16 +122,9 @@ class QueryBuilder<R>(
                     ),
                 ),
             )
-        val payload =
-            QueryRequestWithAuthority(
-                accountId,
-                request,
-            )
-        val encodedPayload = QueryRequestWithAuthority.encode(payload)
-        val signature = QuerySignature(Signature(keyPair.private.signAs(encodedPayload)).asSignatureOf())
-
-        val query = SignedQuery.V1(SignedQueryV1(signature, payload))
-        return QueryAndExtractor(query, extractor)
+        return QueryAndExtractor(signRequest(request, accountId, keyPair), extractor) { cursor ->
+            signRequest(QueryRequest.Continue(cursor), accountId, keyPair)
+        }
     }
 
     companion object {
@@ -348,7 +343,32 @@ class QueryBuilder<R>(
  *
  * [R] is a type of extracted value as a result of query execution
  */
-class QueryAndExtractor<R>(
+class QueryAndExtractor<R> internal constructor(
     val query: SignedQuery,
     val extractor: ResultExtractor<R>,
-)
+    private val signContinuation: ((ForwardCursor) -> SignedQuery)?,
+) {
+    constructor(query: SignedQuery, extractor: ResultExtractor<R>) : this(query, extractor, null)
+
+    internal fun continuation(
+        cursor: ForwardCursor,
+        authority: AccountId,
+        keyPair: KeyPair,
+    ): SignedQuery {
+        signContinuation?.let { return it(cursor) }
+        // A detached signed request does not carry its signer's key.
+        val original = (query as SignedQuery.V1).signedQueryV1.payload.authority
+        require(original == authority) { "Use QueryBuilder.signAs to continue a query signed by another account" }
+        return signRequest(QueryRequest.Continue(cursor), authority, keyPair)
+    }
+}
+
+private fun signRequest(
+    request: QueryRequest,
+    accountId: AccountId,
+    keyPair: KeyPair,
+): SignedQuery {
+    val payload = QueryRequestWithAuthority(accountId, request)
+    val signature = QuerySignature(Signature(keyPair.private.signAs(QueryRequestWithAuthority.encode(payload))).asSignatureOf())
+    return SignedQuery.V1(SignedQueryV1(signature, payload))
+}
