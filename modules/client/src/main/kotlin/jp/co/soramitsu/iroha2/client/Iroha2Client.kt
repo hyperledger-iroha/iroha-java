@@ -26,6 +26,7 @@ import io.ktor.serialization.jackson.jackson
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readBytes
 import jp.co.soramitsu.iroha2.IrohaClientException
+import jp.co.soramitsu.iroha2.IrohaSdkException
 import jp.co.soramitsu.iroha2.PagedResultExtractor
 import jp.co.soramitsu.iroha2.QueryPayloadExtractionException
 import jp.co.soramitsu.iroha2.TransactionRejectedException
@@ -42,7 +43,6 @@ import jp.co.soramitsu.iroha2.generated.AccountId
 import jp.co.soramitsu.iroha2.generated.BlockEventFilter
 import jp.co.soramitsu.iroha2.generated.BlockMessage
 import jp.co.soramitsu.iroha2.generated.BlockStatus
-import jp.co.soramitsu.iroha2.generated.EventBox
 import jp.co.soramitsu.iroha2.generated.EventFilterBox
 import jp.co.soramitsu.iroha2.generated.EventMessage
 import jp.co.soramitsu.iroha2.generated.EventSubscriptionRequest
@@ -300,7 +300,7 @@ open class Iroha2Client(
                 var blockHeight: BigInteger? = null
                 for (i in 1..eventReadMaxAttempts) {
                     try {
-                        val event = (readMessage(incoming.receive()).eventBox as EventBox.Pipeline).pipelineEventBox
+                        val event = readMessage(incoming.receive()).requirePipelineEvent()
 
                         if (event is PipelineEventBox.Block) {
                             if (event.blockEvent.status is BlockStatus.Applied && blockHeight == event.blockEvent.header.height.u64) {
@@ -320,7 +320,7 @@ open class Iroha2Client(
 
                                 is TransactionStatus.Approved -> {
                                     if (hash.contentEquals(event.transactionEvent.hash.hash.arrayOfU8)) {
-                                        blockHeight = event.transactionEvent.blockHeight!!.u64
+                                        blockHeight = event.transactionEvent.requireApprovalHeight()
                                         logger.debug("Transaction {} approved", hexHash)
                                     }
                                 }
@@ -328,7 +328,8 @@ open class Iroha2Client(
                                 is TransactionStatus.Expired -> throw TransactionRejectedException("Transaction expired")
                             }
                         }
-                    } catch (e: TransactionRejectedException) {
+                    } catch (e: IrohaSdkException) {
+                        // A protocol or decoding failure must also wake the caller awaiting the transaction.
                         result.completeExceptionally(e)
                         break
                     }
