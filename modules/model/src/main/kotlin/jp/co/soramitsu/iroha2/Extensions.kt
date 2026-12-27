@@ -203,18 +203,27 @@ fun IdBox.extractId(): Any =
         is IdBox.Permission -> this.permission
     }
 
-fun InstructionBox.extractAccount() =
-    this
-        .cast<InstructionBox.Register>()
-        .registerBox
-        .cast<RegisterBox.Account>()
-        .registerOfAccount.`object`
+/** Return the new account, or null for any other instruction or registration target. */
+fun InstructionBox.extractAccountOrNull(): NewAccount? {
+    val registration = (this as? InstructionBox.Register)?.registerBox
+    return (registration as? RegisterBox.Account)?.registerOfAccount?.`object`
+}
 
-fun InstructionBox.Register.extractAccount() =
-    this
-        .registerBox
-        .cast<RegisterBox.Account>()
-        .registerOfAccount.`object`
+private fun InstructionBox.requireAccountRegistration(): NewAccount {
+    extractAccountOrNull()?.let { return it }
+    val actual =
+        when (this) {
+            is InstructionBox.Register -> "registration of ${registerBox::class.simpleName}"
+            else -> "${this::class.simpleName} instruction"
+        }
+    throw ClassCastException("Expected an account registration, got $actual")
+}
+
+/** Require an account registration. For mixed instruction lists use [extractAccountOrNull]. */
+fun InstructionBox.extractAccount(): NewAccount = requireAccountRegistration()
+
+/** Require the registered object to be an account. */
+fun InstructionBox.Register.extractAccount(): NewAccount = requireAccountRegistration()
 
 fun InstructionBox.Register.extractDomain() =
     this
