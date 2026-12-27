@@ -219,6 +219,7 @@ class IrohaRunnerExtension :
         testInstance: IrohaTest<*>,
     ): List<IrohaContainer> =
         coroutineScope {
+            val environment = withIroha.peerEnvironment()
             val keyPairs = mutableListOf<KeyPair>()
             val portsList = mutableListOf<List<Int>>()
 
@@ -252,12 +253,7 @@ class IrohaRunnerExtension :
                             this.ports = portsList[n]
                             this.imageName = testInstance.imageName
                             this.imageTag = testInstance.imageTag
-                            this.envs =
-                                withIroha.configs.associate { config ->
-                                    config.split(IROHA_CONFIG_DELIMITER).let {
-                                        it.first() to it.last()
-                                    }
-                                }
+                            this.envs = environment
                             // only first peer should have --submit-genesis in peer start command
                             this.submitGenesis = n == 0
                             if (withIroha.executorSource.isNotEmpty()) {
