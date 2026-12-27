@@ -39,6 +39,30 @@ dependencies {
 
 To get specific javadoc/lib version(s), refer to [JitPack features](https://jitpack.io/docs/#features).
 
+## Resume a block stream
+
+Use a separate checkpoint file for each chain and consumer. Its parent directory must exist and support atomic file replacement. One subscription owns the file at a time.
+
+```kotlin
+import jp.co.soramitsu.iroha2.client.blockstream.BlockStreamProgress
+import jp.co.soramitsu.iroha2.client.blockstream.FileBlockHeightTracker
+import jp.co.soramitsu.iroha2.extractBlock
+import jp.co.soramitsu.iroha2.height
+import java.nio.file.Paths
+
+val progress = BlockStreamProgress(FileBlockHeightTracker(Paths.get("consumer.height")))
+val (_, subscription) = client.blocks(
+    from = progress.nextHeight,
+    onBlock = { block ->
+        progress.process(block.extractBlock().height().u64.longValueExact()) {
+            persistBlock(block) // Finish the consumer's durable work here.
+        }
+    },
+)
+```
+
+Close the subscription before reconnecting. A new progress object reads the last saved height and requests the following block. The handler must be idempotent because a crash after processing but before saving can replay the block. An exception from the handler or the checkpoint write leaves that height unacknowledged. Use `BlockStreamProgress()` for a stream without a persistent checkpoint.
+
 ## If you have any questions
 
 Please [contact the community](https://github.com/hyperledger/iroha#need-help) to get answers as soon as possible.
