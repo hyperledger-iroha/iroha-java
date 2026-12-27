@@ -14,6 +14,30 @@ import lombok.val;
  * Stateless validator for transaction and query fields.
  */
 public class FieldValidator {
+  private final int maxDescriptionLength;
+
+  /** Immutable description limit for a validator or transaction builder. */
+  public static final class Config {
+    private final int maxDescriptionLength;
+
+    public Config(int maxDescriptionLength) {
+      if (maxDescriptionLength < 0) {
+        throw new IllegalArgumentException("maxDescriptionLength must be non-negative");
+      }
+      this.maxDescriptionLength = maxDescriptionLength;
+    }
+  }
+
+  public static final Config defaultConfig = new Config(64);
+
+  /** Use the standard 64-character transfer description limit. */
+  public FieldValidator() {
+    this(defaultConfig);
+  }
+
+  public FieldValidator(Config config) {
+    this.maxDescriptionLength = config.maxDescriptionLength;
+  }
 
   public void checkAmount(@NonNull String amount) {
     BigDecimal am;
@@ -205,9 +229,9 @@ public class FieldValidator {
     }
 
     int len = description.length();
-    if (len > 64) {
-      throw new ValidationException(DESCRIPTION, "Max length is 64, given string length is '%d'",
-          len);
+    if (len > this.maxDescriptionLength) {
+      throw new ValidationException(DESCRIPTION, String.format("Max length is '%d', given string length is '%d'",
+          this.maxDescriptionLength, len));
     }
   }
 
