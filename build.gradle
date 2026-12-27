@@ -101,6 +101,7 @@ subprojects {
     }
 
     jacocoTestReport {
+        dependsOn tasks.named("test")
         reports {
             xml.required = true
         }
@@ -125,6 +126,11 @@ subprojects {
             property "sonar.junit.reportPaths", "${project.projectDir}/build/test-results/test/"
         }
     }
+}
+
+// Produce each module's own coverage before analysis. Independent reports can run in parallel.
+tasks.named("sonar") {
+    dependsOn subprojects.collect { it.tasks.named("jacocoTestReport") }
 }
 
 task allShadowJars {

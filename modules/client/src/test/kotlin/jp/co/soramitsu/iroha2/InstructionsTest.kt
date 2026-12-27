@@ -60,6 +60,7 @@ import jp.co.soramitsu.iroha2.testengine.WithIrohaManual
 import jp.co.soramitsu.iroha2.testengine.XorAndValAssets
 import jp.co.soramitsu.iroha2.transaction.Burn
 import jp.co.soramitsu.iroha2.transaction.Grant
+import jp.co.soramitsu.iroha2.transaction.Instruction
 import jp.co.soramitsu.iroha2.transaction.Mint
 import jp.co.soramitsu.iroha2.transaction.Register
 import jp.co.soramitsu.iroha2.transaction.RemoveKeyValue
@@ -74,9 +75,6 @@ import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
-import java.math.MathContext
-import java.math.RoundingMode
-import java.security.SecureRandom
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -85,6 +83,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+/** Named regions in these tests supply examples for the Java SDK documentation. */
 @Owner("akostyuchenko")
 @Sdk("Java/Kotlin")
 class InstructionsTest : IrohaTest<Iroha2Client>() {
@@ -130,9 +129,6 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
                 .also { result -> assertEquals(result.id, domainId) }
         }
 
-    /**
-     * Using for docs generation
-     */
     // #region java_register_domain
     @Test
     @WithIroha([AliceHasPermissionToRegisterDomain::class])
@@ -154,9 +150,6 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
         }
     // #endregion java_register_domain
 
-    /**
-     * Using for docs generation
-     */
     // #region java_register_account
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -181,12 +174,10 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Test
     @WithIroha([DefaultGenesis::class])
     @Feature("Accounts")
-    @Story("Account registers an account")
     @Story("Account unregisters an account")
     @Permission("no_permission_required")
-    @SdkTestId("register_account")
     @SdkTestId("unregister_account")
-    fun `register and unregister account`(): Unit =
+    fun `unregister account`(): Unit =
         runBlocking {
             val joeKeyPair = generateKeyPair()
             val joeId = AccountId(DEFAULT_DOMAIN_ID, joeKeyPair.public.toIrohaPublicKey())
@@ -209,12 +200,10 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Test
     @WithIroha([DefaultGenesis::class])
     @Feature("Assets")
-    @Story("Account registers an asset definition")
-    @Story("Account unregisters an asset definition")
+    @Story("Account unregisters an asset")
     @Permission("no_permission_required")
-    @SdkTestId("register_asset_definition")
-    @SdkTestId("unregister_asset_definition")
-    fun `register and unregister asset`(): Unit =
+    @SdkTestId("unregister_asset")
+    fun `unregister asset`(): Unit =
         runBlocking {
             val assetDefinitionId = AssetDefinitionId(DEFAULT_DOMAIN_ID, "XSTUSD".asName())
             client
@@ -242,7 +231,20 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
             client
                 .submit(QueryBuilder.findAssetById(assetId))
                 .also { asset -> assertNull(asset) }
+        }
 
+    @Test
+    @WithIroha([DefaultGenesis::class])
+    @Feature("Assets")
+    @Story("Account unregisters an asset definition")
+    @Permission("no_permission_required")
+    @SdkTestId("unregister_asset_definition")
+    fun `unregister asset definition`(): Unit =
+        runBlocking {
+            val assetDefinitionId = AssetDefinitionId(DEFAULT_DOMAIN_ID, "XSTUSD".asName())
+            withTimeout(txTimeout) {
+                client.submit(Register.assetDefinition(assetDefinitionId, AssetType.numeric())).await()
+            }
             client
                 .submit(Unregister.assetDefinition(assetDefinitionId))
                 .also { d ->
@@ -317,16 +319,13 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
             assertEquals(cityValue, accountMetadata.sortedMapOfName[cityKey]!!.readValue())
         }
 
-    /**
-     * Using for docs generation
-     */
     // #region java_register_asset
     @Test
     @WithIroha([DefaultGenesis::class])
     @Feature("Assets")
     @Story("Account registers an asset definition")
     @Permission("no_permission_required")
-    @SdkTestId("DEPRECATE CANDIDATE")
+    @SdkTestId("register_asset_definition")
     fun `register asset`(): Unit =
         runBlocking {
             client.submit(Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.numeric())).also { d ->
@@ -493,9 +492,6 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
                 ).also { permissions -> assertTrue { permissions.isEmpty() } }
         }
 
-    /**
-     * Using for docs generation
-     */
     // #region java_mint_asset
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -756,85 +752,70 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
     @Test
     @WithIroha([DefaultGenesis::class])
     @Feature("Assets")
-    @Story("Account registers an asset definition")
-    @SdkTestId("register_fixed_asset_definition")
-    @Story("Account mints an asset")
-    @SdkTestId("mint_fixed_asset")
-    @Story("Account burns an asset")
+    @Story("Account registers a fixed-scale asset definition")
     @Permission("no_permission_required")
-    @SdkTestId("burn_fixed_asset")
-    fun `check assets with type Fixed are properly minted and burned`(): Unit =
+    @SdkTestId("register_fixed_asset_definition")
+    fun `register fixed asset definition`(): Unit =
         runBlocking {
-            client.submit(Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, AssetType.numeric())).also { d ->
-                withTimeout(txTimeout) { d.await() }
-            }
+            registerFixedAssetDefinition()
+            val definition = client.submit(QueryBuilder.findAssetDefinitionById(DEFAULT_ASSET_DEFINITION_ID))
+            assertEquals(AssetType.numeric(DEFAULT_SCALE.toLong()), assertNotNull(definition).type)
+        }
 
-            // counter to track all changes in balance
-            var counter = BigDecimal.ZERO
-            // count of changes (both mint and burn)
-            val probes = 20
-            val random = SecureRandom()
-            // return positive random number what is never greater than counter
-            val getFpNumber = {
-                BigDecimal(random.nextDouble() + random.nextInt())
-                    .abs()
-                    .stripTrailingZeros()
-                    .remainder(counter, MathContext.DECIMAL64)
-                    .setScale(random.nextInt(DEFAULT_SCALE), RoundingMode.DOWN)
-            }
-            val mintAsset: suspend (BigDecimal) -> Unit = {
-                client.submit(Mint.asset(DEFAULT_ASSET_ID, it)).also { d ->
-                    withTimeout(txTimeout) { d.await() }
-                }
-                counter += it
-            }
-            val burnAsset: suspend (BigDecimal) -> Unit = {
-                client.submit(Burn.asset(DEFAULT_ASSET_ID, it)).also { d ->
-                    withTimeout(txTimeout) { d.await() }
-                }
-                counter -= it
-            }
-            val byAccountIdFilter =
-                CompoundPredicateOfAsset.Atom(
-                    AssetProjectionOfPredicateMarker.Id(
-                        AssetIdProjectionOfPredicateMarker.Account(
-                            AccountIdProjectionOfPredicateMarker.Atom(
-                                AccountIdPredicateAtom.Equals(
-                                    ALICE_ACCOUNT_ID,
-                                ),
-                            ),
-                        ),
-                    ),
-                )
-            val assertBalance: suspend (BigDecimal) -> Unit = { expectedBalance ->
-                val asset =
-                    client
-                        .submit(QueryBuilder.findAssets(byAccountIdFilter))
-                        .get(DEFAULT_ASSET_ID)
-
-                asset
-                    ?.value
-                    ?.cast<AssetValue.Numeric>()
-                    ?.numeric
-                    ?.asBigDecimal() ?: BigDecimal.ZERO
-                    .also { actualBalance ->
-                        assertTrue("expected value `$expectedBalance`, but was `$actualBalance`") {
-                            expectedBalance.compareTo(actualBalance) == 0
-                        }
-                    }
-            }
-            assertBalance(counter)
-            mintAsset(BigDecimal.TEN)
-            assertBalance(counter)
-            for (i in 0..probes) {
-                if (i % 2 == 0) {
-                    mintAsset(getFpNumber())
-                } else {
-                    burnAsset(getFpNumber())
-                }
-                assertBalance(counter)
+    @Test
+    @WithIroha([DefaultGenesis::class])
+    @Feature("Assets")
+    @Story("Account mints fractional amounts")
+    @Permission("no_permission_required")
+    @SdkTestId("mint_fixed_asset")
+    fun `mint fixed asset`(): Unit =
+        runBlocking {
+            registerFixedAssetDefinition()
+            var expected = BigDecimal.ZERO
+            assertFixedBalance(expected)
+            for (scale in 0..DEFAULT_SCALE) {
+                val amount = BigDecimal.ONE.movePointLeft(scale)
+                withTimeout(txTimeout) { client.submit(Mint.asset(DEFAULT_ASSET_ID, amount)).await() }
+                expected += amount
+                assertFixedBalance(expected)
             }
         }
+
+    @Test
+    @WithIroha([DefaultGenesis::class])
+    @Feature("Assets")
+    @Story("Account burns fractional amounts")
+    @Permission("no_permission_required")
+    @SdkTestId("burn_fixed_asset")
+    fun `burn fixed asset`(): Unit =
+        runBlocking {
+            registerFixedAssetDefinition()
+            var expected = BigDecimal.TEN
+            withTimeout(txTimeout) { client.submit(Mint.asset(DEFAULT_ASSET_ID, expected)).await() }
+            assertFixedBalance(expected)
+            for (scale in 0..DEFAULT_SCALE) {
+                val amount = BigDecimal.ONE.movePointLeft(scale)
+                withTimeout(txTimeout) { client.submit(Burn.asset(DEFAULT_ASSET_ID, amount)).await() }
+                expected -= amount
+                assertFixedBalance(expected)
+            }
+        }
+
+    private suspend fun registerFixedAssetDefinition() {
+        val type = AssetType.numeric(DEFAULT_SCALE.toLong())
+        withTimeout(txTimeout) { client.submit(Register.assetDefinition(DEFAULT_ASSET_DEFINITION_ID, type)).await() }
+    }
+
+    private suspend fun assertFixedBalance(expected: BigDecimal) {
+        val balance =
+            client
+                .submit(QueryBuilder.findAssetById(DEFAULT_ASSET_ID))
+                ?.value
+                ?.cast<AssetValue.Numeric>()
+                ?.numeric
+                ?.asBigDecimal() ?: BigDecimal.ZERO
+        assertTrue(expected.compareTo(balance) == 0, "Expected balance $expected, found $balance")
+    }
 
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -877,87 +858,110 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
             }
         }
 
+    private val bobRoleId = RoleId("BOB_ASSET_ACCESS".asName())
+    private val bobStoreId = AssetId(BOB_ACCOUNT_ID, AssetDefinitionId("Kingdom".asDomainId(), "kita".asName()))
+
+    private suspend fun submitAsBob(vararg instructions: Instruction) {
+        withTimeout(txTimeout) { client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, *instructions).await() }
+    }
+
+    private suspend fun registerBobStore() {
+        submitAsBob(
+            Register.domain(bobStoreId.definition.domain),
+            Register.assetDefinition(bobStoreId.definition, AssetType.Store()),
+            SetKeyValue.asset(bobStoreId, "key".asName(), "initial"),
+        )
+    }
+
+    @Test
+    @WithIroha([BobCanManageRoles::class])
+    @Feature("Roles")
+    @Story("Account registers a role")
+    @Permission("no_permission_required")
+    @SdkTestId("register_role")
+    fun `register role`(): Unit =
+        runBlocking {
+            submitAsBob(Register.role(BOB_ACCOUNT_ID, bobRoleId))
+            val role = client.submit(QueryBuilder.findRoles()).single { it.id == bobRoleId }
+            assertTrue(role.permissions.isEmpty())
+        }
+
+    @Test
+    @WithIroha([BobCanManageRoles::class, BobHasPermissionToRegisterDomain::class])
+    @Feature("Roles")
+    @Story("Role owner attaches a permission")
+    @Permission("no_permission_required")
+    @SdkTestId("attach_permissions_to_role")
+    fun `attach permissions to role`(): Unit =
+        runBlocking {
+            registerBobStore()
+            submitAsBob(Register.role(BOB_ACCOUNT_ID, bobRoleId))
+            val permission = CanModifyAssetMetadata(bobStoreId)
+            submitAsBob(Grant.rolePermission(permission, bobRoleId))
+
+            val role = client.submit(QueryBuilder.findRoles()).single { it.id == bobRoleId }
+            val attached = role.permissions.single()
+            assertEquals(permission.asRaw().name, attached.name)
+            assertEquals(permission, attached.payload.readValue<CanModifyAssetMetadata>())
+        }
+
+    @Test
+    @WithIroha([BobCanManageRoles::class])
+    @Feature("Roles")
+    @Story("Role owner grants a role to another account")
+    @Permission("no_permission_required")
+    @SdkTestId("grant_role_to_account")
+    fun `grant role to account`(): Unit =
+        runBlocking {
+            submitAsBob(Register.role(BOB_ACCOUNT_ID, bobRoleId))
+            submitAsBob(Grant.accountRole(bobRoleId, ALICE_ACCOUNT_ID))
+            assertTrue(bobRoleId in client.submit(QueryBuilder.findRolesByAccountId(ALICE_ACCOUNT_ID)))
+        }
+
     @Test
     @WithIroha([BobCanManageRoles::class, BobHasPermissionToRegisterDomain::class])
     @Feature("Assets")
-    @Story("Account registers an asset definition")
-    @SdkTestId("register_asset_definition_with_store_value_type")
-    @Permission("CanRemoveKeyValueInUserAsset")
-    @Story("Account registers a role")
-    @SdkTestId("register_role")
-    @SdkTestId("attach_permissions_to_role")
-    @SdkTestId("grant_role_to_account")
-    @Story("Account sets key value pair")
-    @Permission("CanSetKeyValueInUserAsset")
-    @Feature("Accounts")
+    @Story("Role recipient updates another account's asset metadata")
+    @Permission("CanModifyAssetMetadata")
     @SdkTestId("set_key_value_in_foreign_asset_after_granting_role")
-    fun `register and grant role to account and then revoke it`(): Unit =
+    fun `role recipient sets metadata on a foreign asset`(): Unit =
         runBlocking {
-            val domainId = "Kingdom".asDomainId()
-            val assetDefinitionName = AssetDefinitionId(domainId, "kita".asName())
-            client
-                .submitAs(
-                    BOB_ACCOUNT_ID,
-                    BOB_KEYPAIR,
-                    Register.domain(domainId),
-                    Register.assetDefinition(assetDefinitionName, AssetType.Store()),
-                ).also { d ->
-                    withTimeout(txTimeout) { d.await() }
-                }
+            registerBobStore()
+            submitAsBob(
+                Register.role(BOB_ACCOUNT_ID, bobRoleId, CanModifyAssetMetadata(bobStoreId)),
+                Grant.accountRole(bobRoleId, ALICE_ACCOUNT_ID),
+            )
+            val key = "key".asName()
+            withTimeout(txTimeout) { client.submit(SetKeyValue.asset(bobStoreId, key, "value")).await() }
+            val metadata = getAsset(bobStoreId).value.cast<AssetValue.Store>().metadata
+            assertEquals("value", metadata.sortedMapOfName[key]!!.readValue<String>())
+        }
 
-            val assetId = AssetId(BOB_ACCOUNT_ID, assetDefinitionName)
-            val roleId = RoleId("BOB_ASSET_ACCESS".asName())
-            client
-                .submitAs(
-                    BOB_ACCOUNT_ID,
-                    BOB_KEYPAIR,
-                    Register.role(BOB_ACCOUNT_ID, roleId),
-                    Grant.accountRole(roleId, ALICE_ACCOUNT_ID),
-                    SetKeyValue.asset(assetId, "key".asName(), "value"),
-                ).also { d ->
-                    withTimeout(txTimeout) { d.await() }
-                }
+    @Test
+    @WithIroha([BobCanManageRoles::class])
+    @Feature("Roles")
+    @Story("Revoking a role removes membership but keeps the role")
+    @Permission("no_permission_required")
+    @SdkTestId("revoke_role_from_account")
+    fun `revoke role from account`(): Unit =
+        runBlocking {
+            submitAsBob(Register.role(BOB_ACCOUNT_ID, bobRoleId), Grant.accountRole(bobRoleId, ALICE_ACCOUNT_ID))
+            submitAsBob(Revoke.accountRole(bobRoleId, ALICE_ACCOUNT_ID))
+            assertTrue(client.submit(QueryBuilder.findRolesByAccountId(ALICE_ACCOUNT_ID)).isEmpty())
+            assertTrue(client.submit(QueryBuilder.findRoles()).any { it.id == bobRoleId })
+        }
 
-            client
-                .submit(QueryBuilder.findAssetById(assetId))
-                .also { asset ->
-                    assertEquals(
-                        asset!!
-                            .value
-                            .cast<AssetValue.Store>()
-                            .metadata.sortedMapOfName["key".asName()]!!
-                            .readValue(),
-                        "value",
-                    )
-                }
-
-            client.submitAs(BOB_ACCOUNT_ID, BOB_KEYPAIR, Revoke.accountRole(roleId, ALICE_ACCOUNT_ID)).also { d ->
-                withTimeout(txTimeout) { d.await() }
-            }
-            client
-                .submit(QueryBuilder.findRolesByAccountId(ALICE_ACCOUNT_ID).signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
-                .also { roles ->
-                    assertTrue(
-                        roles.isEmpty(),
-                    )
-                }
-            client
-                .submit(QueryBuilder.findRoles().signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
-                .firstOrNull { it.id == roleId }
-                .also { assertNotNull(it) }
-
-            client
-                .submitAs(
-                    BOB_ACCOUNT_ID,
-                    BOB_KEYPAIR,
-                    Unregister.role(roleId),
-                ).also { d ->
-                    withTimeout(txTimeout) { d.await() }
-                }
-            client
-                .submit(QueryBuilder.findRoles().signAs(BOB_ACCOUNT_ID, BOB_KEYPAIR))
-                .firstOrNull { it.id == roleId }
-                .also { assertNull(it) }
+    @Test
+    @WithIroha([BobCanManageRoles::class])
+    @Feature("Roles")
+    @Story("Role owner unregisters a role")
+    @Permission("CanManageRoles")
+    @SdkTestId("unregister_role")
+    fun `unregister role`(): Unit =
+        runBlocking {
+            submitAsBob(Register.role(BOB_ACCOUNT_ID, bobRoleId))
+            submitAsBob(Unregister.role(bobRoleId))
+            assertTrue(client.submit(QueryBuilder.findRoles()).none { it.id == bobRoleId })
         }
 
     @Test

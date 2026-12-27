@@ -907,8 +907,9 @@ class QueriesTest : IrohaTest<Iroha2Client>() {
     @SdkTestId("querying_multiple_domains_with_cursor_test")
     fun `find multiple domains with cursor test`(): Unit =
         runBlocking {
-            val domains = client.submit(QueryBuilder.findDomains())
+            val domains = client.submit(QueryBuilder.findDomains().fetchSize(BigInteger.valueOf(5)))
             assertEquals(WithManyDomains.DOMAINS_COUNT + 2, domains.size)
+            assertEquals(domains.size, domains.distinctBy { it.id }.size)
         }
 
     private suspend fun createAccount(

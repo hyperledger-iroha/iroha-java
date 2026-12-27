@@ -3,10 +3,8 @@ package jp.co.soramitsu.iroha2.client.blockstream
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.http.HttpMethod
 import io.ktor.websocket.Frame
-import io.ktor.websocket.close
 import io.ktor.websocket.readBytes
 import jp.co.soramitsu.iroha2.IrohaSdkException
-import jp.co.soramitsu.iroha2.SingletonHolder
 import jp.co.soramitsu.iroha2.cast
 import jp.co.soramitsu.iroha2.client.Iroha2Client
 import jp.co.soramitsu.iroha2.generated.BlockMessage
@@ -14,10 +12,11 @@ import jp.co.soramitsu.iroha2.generated.BlockSubscriptionRequest
 import jp.co.soramitsu.iroha2.generated.NonZeroOfu64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +31,6 @@ import org.slf4j.LoggerFactory
 import java.math.BigInteger
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 
 open class BlockStreamSubscription private constructor(
@@ -42,31 +40,51 @@ open class BlockStreamSubscription private constructor(
     override val coroutineContext: CoroutineContext = Dispatchers.IO
 
     open val logger: Logger = LoggerFactory.getLogger(javaClass)
-    private val source: ConcurrentHashMap<UUID, BlockStreamStorage> = ConcurrentHashMap()
-    private val running: AtomicBoolean = AtomicBoolean(false)
-    private val stopped: AtomicBoolean = AtomicBoolean(false)
 
-    private lateinit var runJob: Job
+    private class Registration(
+        val storage: BlockStreamStorage,
+    ) {
+        val channel = Channel<Any>()
+    }
+
+    private val source = ConcurrentHashMap<UUID, Registration>()
+    private val reading = ThreadLocal<Boolean>()
+    private var stopped = false
+    private val runJob: Job =
+        launch(reading.asContextElement(true), start = CoroutineStart.LAZY) {
+            try {
+                readBlocks()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                finish(error)
+            }
+        }
 
     init {
         subscribe(context.storages)
+        // Also runs for cancellation before the coroutine starts.
+        runJob.invokeOnCompletion { cause -> finish(cause?.takeUnless { it is CancellationException }) }
     }
 
+    @Synchronized
     fun start(): BlockStreamSubscription {
-        if (!running.getAndSet(true)) {
-            runJob = run()
-        }
+        check(!stopped) { "Closed subscription. Use blocks() to open another stream" }
+        runJob.start()
         return this
     }
+
+    @Synchronized
+    fun isRunning(): Boolean = !stopped && runJob.isActive
 
     fun subscribe(storage: BlockStreamStorage) = subscribe(listOf(storage))
 
     @Synchronized
     fun subscribe(storages: Iterable<BlockStreamStorage>) {
-        logger.debug("Expanding subscription with ${storages.count()} storages")
+        check(!stopped) { "Cannot add a storage to a closed subscription" }
         storages.forEach {
-            source.putIfAbsent(it.id, it)?.run {
-                logger.warn("Given id $id is already present in the subscription, not being added repeatedly")
+            source.putIfAbsent(it.id, Registration(it))?.let { existing ->
+                logger.warn("Given id ${existing.storage.id} is already present in the subscription, not being added repeatedly")
             }
         }
         logger.debug("Block stream subscription has been expanded. Updated number of channels is ${source.size}")
@@ -88,83 +106,65 @@ open class BlockStreamSubscription private constructor(
     }
 
     fun <T> receive(actionId: UUID): Flow<T> {
-        val storage = source[actionId] ?: throw IrohaSdkException("Flow#$actionId not found")
-        return storage.channel.value.cast<Channel<T>>().receiveAsFlow().catch {
-            storage.onFailure?.let { method -> method(it) }
+        val registration = source[actionId] ?: throw IrohaSdkException("Flow#$actionId not found")
+        return registration.channel.cast<Channel<T>>().receiveAsFlow().catch {
+            registration.storage.onFailure?.invoke(it) ?: throw it
         }
     }
 
-    suspend fun stop() =
-        withContext(NonCancellable) {
-            if (!stopped.getAndSet(true)) {
-                runJob.cancelAndJoin()
-                destroy() // singleton instance of subscription
-                logger.info("Unsubscribed from block streaming")
-            }
-            logger.warn("Block streaming is already closed")
+    private fun finish(cause: Throwable?) {
+        synchronized(this) {
+            if (stopped) return
+            stopped = true
         }
+        try {
+            context.onClose()
+        } finally {
+            source.values.forEach { it.channel.close(cause) }
+        }
+    }
+
+    suspend fun stop() {
+        // Closing from onBlock or onClose must not wait for the reader itself.
+        if (reading.get() == true) {
+            runJob.cancel()
+        } else {
+            withContext(NonCancellable) { runJob.cancelAndJoin() }
+        }
+    }
 
     override fun close() = runBlocking { stop() }
 
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun run() =
-        launch {
-            val request =
-                BlockSubscriptionRequest(
-                    NonZeroOfu64(
-                        BigInteger.valueOf(context.from),
-                    ),
-                )
-            context.client.webSocket(
-                host = context.apiUrl.host,
-                port = context.apiUrl.port,
-                path = Iroha2Client.WS_ENDPOINT_BLOCK_STREAM,
-                method = HttpMethod.Get,
-            ) {
-                try {
-                    logger.debug("WebSocket opened")
-                    send(Frame.Binary(true, BlockSubscriptionRequest.encode(request)))
-                    val idsToRemove = mutableListOf<UUID>()
-
-                    for (frame in incoming) {
-                        logger.debug("Received frame: {}", frame)
-
-                        val block = BlockMessage.decode(frame.readBytes())
-                        source.forEach { (id, storage) ->
-                            logger.debug("Executing {} action", id)
-                            val result = storage.onBlock(block)
-                            logger.debug("{} action result: {}", id, result)
-
-                            val channel = storage.channel.value
-                            when (channel.isClosedForSend) {
-                                true -> logger.warn("Block stream channel#{} is already closed, not sending the action result", id)
-                                false -> channel.send(result)
-                            }
-                            if (storage.cancelIf?.let { it(block) } == true) {
-                                // idempotent
-                                channel.close()
-                                idsToRemove.add(id)
-                                logger.info("Block stream channel#{} is closed and scheduled for removal", id)
-                            }
-                        }
-                        if (idsToRemove.isNotEmpty()) {
-                            idsToRemove.forEach {
-                                source.remove(it)
-                                logger.info("Block stream channel#{} is removed", it)
-                            }
-                            idsToRemove.clear()
-                        }
+    private suspend fun readBlocks() {
+        val request =
+            BlockSubscriptionRequest(
+                NonZeroOfu64(
+                    BigInteger.valueOf(context.from),
+                ),
+            )
+        context.client.webSocket(
+            host = context.apiUrl.host,
+            port = context.apiUrl.port,
+            path = Iroha2Client.WS_ENDPOINT_BLOCK_STREAM,
+            method = HttpMethod.Get,
+        ) {
+            send(Frame.Binary(true, BlockSubscriptionRequest.encode(request)))
+            for (frame in incoming) {
+                val block = BlockMessage.decode(frame.readBytes())
+                source.forEach { (id, registration) ->
+                    val storage = registration.storage
+                    registration.channel.send(storage.onBlock(block))
+                    if (storage.cancelIf?.invoke(block) == true) {
+                        registration.channel.close()
+                        source.remove(id, registration)
                     }
-                } catch (e: CancellationException) {
-                    logger.info("Closing subscription WS")
-                    this.close()
-                    source.values.forEach { it.channel.value.close() }
-                    return@webSocket
-                } finally {
-                    context.onClose()
                 }
             }
         }
+    }
 
-    companion object : SingletonHolder<BlockStreamSubscription, BlockStreamContext>(::BlockStreamSubscription)
+    companion object {
+        // Each caller owns its connection, start height, channel IDs and close callback.
+        fun getInstance(context: BlockStreamContext): BlockStreamSubscription = BlockStreamSubscription(context)
+    }
 }

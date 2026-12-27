@@ -19,7 +19,6 @@ import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -27,6 +26,9 @@ import io.ktor.serialization.jackson.jackson
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readBytes
 import jp.co.soramitsu.iroha2.IrohaClientException
+import jp.co.soramitsu.iroha2.IrohaSdkException
+import jp.co.soramitsu.iroha2.PagedResultExtractor
+import jp.co.soramitsu.iroha2.QueryPayloadExtractionException
 import jp.co.soramitsu.iroha2.TransactionRejectedException
 import jp.co.soramitsu.iroha2.WebSocketProtocolException
 import jp.co.soramitsu.iroha2.asHashOf
@@ -41,13 +43,13 @@ import jp.co.soramitsu.iroha2.generated.AccountId
 import jp.co.soramitsu.iroha2.generated.BlockEventFilter
 import jp.co.soramitsu.iroha2.generated.BlockMessage
 import jp.co.soramitsu.iroha2.generated.BlockStatus
-import jp.co.soramitsu.iroha2.generated.EventBox
 import jp.co.soramitsu.iroha2.generated.EventFilterBox
 import jp.co.soramitsu.iroha2.generated.EventMessage
 import jp.co.soramitsu.iroha2.generated.EventSubscriptionRequest
 import jp.co.soramitsu.iroha2.generated.ForwardCursor
 import jp.co.soramitsu.iroha2.generated.PipelineEventBox
 import jp.co.soramitsu.iroha2.generated.PipelineEventFilterBox
+import jp.co.soramitsu.iroha2.generated.QueryRequest
 import jp.co.soramitsu.iroha2.generated.QueryResponse
 import jp.co.soramitsu.iroha2.generated.SignedQuery
 import jp.co.soramitsu.iroha2.generated.SignedTransaction
@@ -167,12 +169,14 @@ open class Iroha2Client(
         }
 
     /**
-     * Send a request to Iroha2 and extract paginated payload
+     * Read all pages of a list query from the peer that created its cursor.
      */
     suspend fun <R> submit(query: QueryBuilder<R>): R = submit(query.signAs(authority, keyPair))
 
     /**
-     * Send a request to Iroha2 and extract paginated payload
+     * Read all pages of a list query from the peer that created its cursor.
+     * A bare [cursor] does not identify its peer. Resume one with a client
+     * configured for the originating peer alone.
      */
     suspend fun <T> submit(
         queryAndExtractor: QueryAndExtractor<T>,
@@ -180,10 +184,36 @@ open class Iroha2Client(
     ): T {
         logger.debug("Sending query")
         val query = queryAndExtractor.query
-        val extractor = queryAndExtractor.extractor
+        val initialRequest = (query as SignedQuery.V1).signedQueryV1.payload.request
+        val previous = cursor ?: (initialRequest as? QueryRequest.Continue)?.forwardCursor
+        require(previous == null || apiURL.size == 1) {
+            "Resuming an external cursor requires a single originating peer"
+        }
 
-        val responseDecoded = sendQueryRequest(query, cursor)
-        return responseDecoded.let { extractor.extract(it) }
+        val peer = getApiURL()
+        val request = cursor?.let { queryAndExtractor.continuation(it, authority, keyPair) } ?: query
+        val response = sendQueryRequest(peer, request)
+        val extractor = queryAndExtractor.extractor
+        if (extractor !is PagedResultExtractor<T> || response !is QueryResponse.Iterable) {
+            return extractor.extract(response)
+        }
+
+        var next = response.queryOutput.continueCursor ?: return extractor.extract(response)
+        val pages = mutableListOf(extractor.extract(response))
+        var current = previous
+        while (true) {
+            if (current != null && (next.query != current.query || next.cursor.u64 <= current.cursor.u64)) {
+                throw QueryPayloadExtractionException("Query cursor changed identity or did not advance")
+            }
+            val continuation = queryAndExtractor.continuation(next, authority, keyPair)
+            val page =
+                sendQueryRequest(peer, continuation) as? QueryResponse.Iterable
+                    ?: throw QueryPayloadExtractionException("Expected an iterable query continuation")
+            pages.add(extractor.extract(page))
+            current = next
+            next = page.queryOutput.continueCursor ?: break
+        }
+        return extractor.combine(pages)
     }
 
     /**
@@ -270,7 +300,7 @@ open class Iroha2Client(
                 var blockHeight: BigInteger? = null
                 for (i in 1..eventReadMaxAttempts) {
                     try {
-                        val event = (readMessage(incoming.receive()).eventBox as EventBox.Pipeline).pipelineEventBox
+                        val event = readMessage(incoming.receive()).requirePipelineEvent()
 
                         if (event is PipelineEventBox.Block) {
                             if (event.blockEvent.status is BlockStatus.Applied && blockHeight == event.blockEvent.header.height.u64) {
@@ -290,7 +320,7 @@ open class Iroha2Client(
 
                                 is TransactionStatus.Approved -> {
                                     if (hash.contentEquals(event.transactionEvent.hash.hash.arrayOfU8)) {
-                                        blockHeight = event.transactionEvent.blockHeight!!.u64
+                                        blockHeight = event.transactionEvent.requireApprovalHeight()
                                         logger.debug("Transaction {} approved", hexHash)
                                     }
                                 }
@@ -298,7 +328,8 @@ open class Iroha2Client(
                                 is TransactionStatus.Expired -> throw TransactionRejectedException("Transaction expired")
                             }
                         }
-                    } catch (e: TransactionRejectedException) {
+                    } catch (e: IrohaSdkException) {
+                        // A protocol or decoding failure must also wake the caller awaiting the transaction.
                         result.completeExceptionally(e)
                         break
                     }
@@ -328,7 +359,7 @@ open class Iroha2Client(
         )
 
     /**
-     * Subscribe to block streaming. Returns null if the subscription has already been received
+     * Open an independent subscription starting at the requested height.
      *
      * @param from - block number to start from
      * @param onBlock - the code that will be invoked after a new block received
@@ -361,7 +392,7 @@ open class Iroha2Client(
         )
 
     /**
-     * Subscribe to block streaming. Returns null if the subscription has already been received
+     * Open an independent subscription starting at the requested height.
      *
      * @param from - block number to start from
      * @param blockStreamStorages - wrapper for the code blocks that represent logic
@@ -392,19 +423,11 @@ open class Iroha2Client(
     }
 
     private suspend fun sendQueryRequest(
+        peer: URL,
         query: SignedQuery,
-        cursor: ForwardCursor? = null,
     ): QueryResponse {
-        val response: HttpResponse =
-            client.post("${getApiURL()}$QUERY_ENDPOINT") {
-                if (cursor != null) {
-                    parameter("query", cursor.query)
-                    parameter("cursor", cursor.cursor.u64)
-                } else {
-                    setBody(SignedQuery.encode(query))
-                }
-            }
-        return response.body<ByteArray>().let { QueryResponse.decode(it) }.cast<QueryResponse>()
+        val response = client.post("$peer$QUERY_ENDPOINT") { setBody(SignedQuery.encode(query)) }
+        return QueryResponse.decode(response.body<ByteArray>())
     }
 
     private object DurationDeserializer : JsonDeserializer<Duration>() {
