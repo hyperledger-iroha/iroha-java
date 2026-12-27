@@ -328,7 +328,7 @@ open class Iroha2Client(
         )
 
     /**
-     * Subscribe to block streaming. Returns null if the subscription has already been received
+     * Open an independent subscription starting at the requested height.
      *
      * @param from - block number to start from
      * @param onBlock - the code that will be invoked after a new block received
@@ -361,7 +361,7 @@ open class Iroha2Client(
         )
 
     /**
-     * Subscribe to block streaming. Returns null if the subscription has already been received
+     * Open an independent subscription starting at the requested height.
      *
      * @param from - block number to start from
      * @param blockStreamStorages - wrapper for the code blocks that represent logic

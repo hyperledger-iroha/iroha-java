@@ -130,9 +130,7 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
                 .also { result -> assertEquals(result.id, domainId) }
         }
 
-    /**
-     * Using for docs generation
-     */
+    // Used for documentation generation.
     // #region java_register_domain
     @Test
     @WithIroha([AliceHasPermissionToRegisterDomain::class])
@@ -154,9 +152,7 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
         }
     // #endregion java_register_domain
 
-    /**
-     * Using for docs generation
-     */
+    // Used for documentation generation.
     // #region java_register_account
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -317,9 +313,7 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
             assertEquals(cityValue, accountMetadata.sortedMapOfName[cityKey]!!.readValue())
         }
 
-    /**
-     * Using for docs generation
-     */
+    // Used for documentation generation.
     // #region java_register_asset
     @Test
     @WithIroha([DefaultGenesis::class])
@@ -493,9 +487,7 @@ class InstructionsTest : IrohaTest<Iroha2Client>() {
                 ).also { permissions -> assertTrue { permissions.isEmpty() } }
         }
 
-    /**
-     * Using for docs generation
-     */
+    // Used for documentation generation.
     // #region java_mint_asset
     @Test
     @WithIroha([DefaultGenesis::class])
