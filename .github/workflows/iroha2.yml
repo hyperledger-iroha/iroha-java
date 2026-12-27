@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 17
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
           java-version: '17'
           distribution: 'liberica'
       - name: Cache Gradle packages
-        uses: actions/cache@v3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             ~/.gradle/caches
@@ -26,9 +26,9 @@ jobs:
             ${{ runner.os }}-gradle-
       - name: Build with Gradle & Sonarqube analysis
         run: |
-          ./gradlew build
-          ./gradlew jacocoTestReport
-          ./gradlew sonar -Dsonar.token=${{ secrets.SONAR_TOKEN }}
+          ./gradlew build sonar -Dsonar.token="$SONAR_TOKEN"
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       - name: DefectDojo
         if: always()
         uses: C4tWithShell/defectdojo-action@1.0.4
